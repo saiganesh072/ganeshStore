@@ -14,26 +14,171 @@
   // 1. Initialize Adobe Client Data Layer queue
   window.adobeDataLayer = window.adobeDataLayer || [];
 
+  function readJson(key) {
+    try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
+  }
+
+  function tierFromPoints(points) {
+    if (points >= 2000) return 'Platinum';
+    if (points >= 1000) return 'Gold';
+    if (points >= 500) return 'Silver';
+    return 'Bronze';
+  }
+
+  // Builds the ACDL user block from the session profile plus the stored account record.
+  // Only whitelisted fields are copied, so passwords and 2FA secrets never reach analytics.
+  function buildUserInfo(profile) {
+    profile = profile || {};
+    var session = readJson('ganeshStore_user_mock') || {};
+    var accounts = readJson('ganeshStore_registered_users');
+    if (!Array.isArray(accounts)) accounts = [];
+
+    var email = String(profile.email || session.email || '').toLowerCase();
+    var customerId = profile.customerId || profile.customer_id || session.customerId || '';
+    var account = null;
+    for (var i = 0; i < accounts.length && !account; i++) {
+      var a = accounts[i] || {};
+      if ((customerId && a.customerId === customerId) ||
+          (profile.id && a.id === profile.id) ||
+          (email && String(a.email || '').toLowerCase() === email)) {
+        account = a;
+      }
+    }
+    account = account || {};
+
+    var loggedIn = localStorage.getItem('user') === 'loggedin' || !!(profile.id || session.email);
+    customerId = customerId || account.customerId || '';
+    var points = Number(account.loyaltyPoints || profile.loyaltyPoints || profile.loyalty_points || 0);
+
+    var info = {
+      loggedIn: loggedIn,
+      userType: loggedIn ? 'authenticated' : 'guest'
+    };
+    if (!loggedIn) return info;
+
+    info.userId = customerId || account.id || profile.id || '';
+    info.customerId = customerId;
+    info.accountId = account.id || profile.id || session.uid || '';
+    info.email = email || String(account.email || '').toLowerCase();
+    info.name = profile.name || profile.full_name || account.name || account.full_name || session.displayName || '';
+    info.loyaltyTier = account.loyaltyTier || profile.loyaltyTier || profile.loyalty_tier || tierFromPoints(points);
+    info.loyaltyPoints = points;
+    info.accountCreated = account.created_at || profile.created_at || '';
+    info.authProvider = account.authProvider || 'password';
+    return info;
+  }
+
+  function toNumber(value) {
+    return typeof value === 'number' ? value : (parseFloat(String(value || '0').replace(/[^\d.]/g, '')) || 0);
+  }
+
+  // Cart lines added from Quick View or the wishlist carry only a name, so look the SKU up in the catalog
+  function resolveSku(item) {
+    var direct = item.sku || item.SKU || item.id || item.productId || '';
+    if (/^GS\d/i.test(direct)) return String(direct).toUpperCase();
+    var catalog = window.GANESH_STORE_CATALOG || [];
+    var name = String(item.name || '').trim().toLowerCase();
+    for (var i = 0; i < catalog.length; i++) {
+      if (catalog[i].name.toLowerCase() === name) return catalog[i].sku || '';
+    }
+    return '';
+  }
+
+  function cleanCartItem(item, quantity) {
+    var sku = resolveSku(item);
+    var unit = item.priceValue !== undefined ? toNumber(item.priceValue) : toNumber(item.price);
+    var qty = quantity !== undefined ? quantity : (parseInt(item.quantity, 10) || 1);
+    return {
+      id: sku,
+      productId: sku,
+      sku: sku,
+      name: item.name || '',
+      price: typeof item.price === 'number' ? '$' + item.price.toFixed(2) : (item.price || ''),
+      priceValue: unit,
+      quantity: qty,
+      itemTotal: Math.round(unit * qty * 100) / 100,
+      size: item.size || '',
+      color: item.color || '',
+      brand: 'GaneshStore',
+      image: item.image || ''
+    };
+  }
+
+  // A cart keeps one ID from its first item until it is emptied
+  function getCartId(hasItems) {
+    var key = 'gs-cart-id';
+    try {
+      var id = localStorage.getItem(key);
+      if (!hasItems) {
+        if (id) localStorage.removeItem(key);
+        return '';
+      }
+      if (!id) {
+        id = 'cart_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        localStorage.setItem(key, id);
+      }
+      return id;
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function buildCartInfo(cartItems) {
+    var items = (Array.isArray(cartItems) ? cartItems : []).map(function (item) { return cleanCartItem(item); });
+    var subtotal = Math.round(items.reduce(function (t, i) { return t + i.itemTotal; }, 0) * 100) / 100;
+    return {
+      cartId: getCartId(items.length > 0),
+      items: items,
+      totalUniqueItems: items.length,
+      totalItemsCount: items.reduce(function (t, i) { return t + i.quantity; }, 0),
+      subtotal: subtotal,
+      totalAmount: '$' + subtotal.toFixed(2),
+      currency: 'USD',
+      isFreeShipping: subtotal >= 100
+    };
+  }
+
+  // Console output only on local builds or with ?gsDebug=1 / localStorage gsDebug=1
+  var DEBUG = (function () {
+    try {
+      var host = window.location.hostname;
+      return window.location.protocol === 'file:' || host === 'localhost' || host === '127.0.0.1' ||
+        /[?&]gsDebug=1/.test(window.location.search) || localStorage.getItem('gsDebug') === '1';
+    } catch (e) {
+      return false;
+    }
+  })();
+
+  function debugLog() {
+    if (DEBUG && window.console) console.log.apply(console, arguments);
+  }
+
   // 2. Helper to detect page types based on path and title
   function getPageType() {
     var path = window.location.pathname.toLowerCase();
+    var file = path.split('/').pop() || 'index.html';
     var title = document.title.toLowerCase();
 
-    if (path === '/' || path.indexOf('/index.html') !== -1 || path.indexOf('/home-02.html') !== -1 || path.indexOf('/home-03.html') !== -1) {
-      return 'home';
-    } else if (path.indexOf('/product.html') !== -1 || title.indexOf('shop') !== -1 || title.indexOf('product') !== -1 && title.indexOf('detail') === -1) {
-      return 'shop';
-    } else if (path.indexOf('/product-detail.html') !== -1 || path.indexOf('/p-') !== -1 || title.indexOf('product detail') !== -1) {
-      return 'product-detail';
-    } else if (path.indexOf('/shoping-cart.html') !== -1 || title.indexOf('cart') !== -1) {
-      return 'cart';
-    } else if (path.indexOf('/about.html') !== -1 || title.indexOf('about') !== -1) {
-      return 'about';
-    } else if (path.indexOf('/signin.html') !== -1 || title.indexOf('contact') !== -1 || title.indexOf('sign in') !== -1) {
-      return 'signin';
-    } else if (path.indexOf('/blog') !== -1 || title.indexOf('blog') !== -1) {
-      return 'blog';
-    }
+    // Exact file names first; the title is only a fallback
+    var byFile = {
+      'index.html': 'home', 'home-02.html': 'home', 'home-03.html': 'home',
+      'product.html': 'shop',
+      'product-detail.html': 'product-detail',
+      'shoping-cart.html': 'cart',
+      'checkout.html': 'checkout',
+      'order-confirmation.html': 'order-confirmation',
+      'wishlist.html': 'wishlist',
+      'signin.html': 'signin',
+      'order-history.html': 'account',
+      'contact.html': 'contact',
+      'about.html': 'about'
+    };
+    if (byFile[file]) return byFile[file];
+    if (/^p-/.test(file)) return 'product-detail';
+    if (/^blog/.test(file)) return 'blog';
+    if (/^(privacy|terms|returns|shipping|faq)/.test(file)) return 'policy';
+    if (file === '404.html') return 'error';
+    if (title.indexOf('blog') !== -1) return 'blog';
     return 'general';
   }
 
@@ -86,24 +231,8 @@
     var wishlistItems = [];
     try { wishlistItems = JSON.parse(rawWishlist) || []; } catch(e) {}
 
-    var userInfo = {
-      loggedIn: localStorage.getItem('user') === 'loggedin',
-      userType: localStorage.getItem('user') === 'loggedin' ? 'authenticated' : 'guest',
-      wishlistItemsCount: wishlistItems.length
-    };
-
-    var userProfile = null;
-    try {
-      userProfile = JSON.parse(localStorage.getItem('userProfile'));
-    } catch (e) {}
-
-    if (userProfile) {
-      userInfo.userId = userProfile.id || userProfile.email || '';
-      userInfo.email = userProfile.email || '';
-      userInfo.name = userProfile.name || '';
-      userInfo.loyaltyTier = userProfile.loyaltyTier || 'Standard';
-      userInfo.accountCreated = userProfile.created_at || '2026-01-01';
-    }
+    var userInfo = buildUserInfo(readJson('userProfile'));
+    userInfo.wishlistItemsCount = wishlistItems.length;
 
     // 4d. Prepare E-commerce Context
     var ecommerceInfo = {};
@@ -152,8 +281,23 @@
         pageInfo.pageURL = window.location.href;
       }
 
-      var selectedSize = document.querySelector('select[name="time"]')?.value || 'Size M';
-      var selectedColor = document.querySelectorAll('select[name="time"]')[1]?.value || 'Default';
+      // Only report options the shopper actually picked
+      var optionValue = function (label) {
+        var sel = null;
+        document.querySelectorAll('.sec-product-detail select.js-select2').forEach(function (s) {
+          var row = s.closest('.flex-w, .premium-option-row');
+          if (!sel && row && row.textContent.toLowerCase().indexOf(label) !== -1) sel = s;
+        });
+        var v = sel ? sel.value : '';
+        return v && v !== 'Choose an option' ? v.replace(/^size\s*/i, '') : '';
+      };
+
+      var wasText = document.querySelector('.sec-product-detail .gs-was-price')?.innerText?.trim() || '';
+      var originalPrice = parseFloat(wasText.replace(/[^\d.]/g, '')) || 0;
+
+      var reviews = readJson('reviews_' + pName.replace(/\s+/g, '_'));
+      var reviewList = Array.isArray(reviews) ? reviews : [];
+      var ratingSum = reviewList.reduce(function (t, r) { return t + (Number(r.rating) || 0); }, 0);
 
       ecommerceInfo.productInfo = {
         id: pId,
@@ -164,64 +308,27 @@
         name: pName,
         price: pPriceText,
         priceValue: priceNum,
+        originalPrice: originalPrice || priceNum,
+        onSale: originalPrice > priceNum,
+        discountPercent: originalPrice > priceNum ? Math.round((1 - priceNum / originalPrice) * 100) : 0,
         currency: 'USD',
         brand: 'GaneshStore',
         stockStatus: 'in_stock',
-        rating: 4.8,
-        reviewsCount: 14,
+        rating: reviewList.length ? Math.round(ratingSum / reviewList.length * 10) / 10 : null,
+        reviewsCount: reviewList.length,
         categories: categories,
-        primaryCategory: categories[0] || 'Fashion',
-        selectedSize: selectedSize,
-        selectedColor: selectedColor,
-        imageUrl: document.querySelector('.item-slick3 img, .wrap-pic-w img')?.getAttribute('src') || 'images/product-01.jpg'
+        primaryCategory: categories[categories.length - 1] || 'Fashion',
+        productType: categories.length > 1 ? categories[0] : '',
+        selectedSize: optionValue('size'),
+        selectedColor: optionValue('color'),
+        imageUrl: document.querySelector('.item-slick3 img, .wrap-pic-w img')?.getAttribute('src') || ''
       };
     }
 
     // Cart Status Scraping (All Pages LocalStorage check)
-    var rawCart = localStorage.getItem('cartItems');
-    var cartItems = [];
-    if (rawCart) {
-      try {
-        cartItems = JSON.parse(rawCart) || [];
-      } catch (e) {
-        console.error('DataLayer: Failed to parse cartItems from localStorage', e);
-      }
-    }
-
-    if (cartItems.length > 0) {
-      var totalAmount = 0;
-      var cleanItems = cartItems.map(function (item) {
-        var itemPrice = parseFloat((item.price || '0').replace(/[^\d.]/g, '')) || 0;
-        var quantity = parseInt(item.quantity || 1, 10);
-        var itemTotal = itemPrice * quantity;
-        totalAmount += itemTotal;
-
-        return {
-          id: item.id || 'GS001',
-          productId: item.id || 'GS001',
-          sku: item.id || 'GS001',
-          name: item.name || '',
-          price: item.price || '',
-          priceValue: itemPrice,
-          quantity: quantity,
-          itemTotal: itemTotal,
-          size: item.size || '',
-          color: item.color || '',
-          brand: 'GaneshStore',
-          image: item.image || ''
-        };
-      });
-
-      ecommerceInfo.cartInfo = {
-        cartId: 'cart_' + (cartItems[0]?.id || 'guest'),
-        items: cleanItems,
-        totalUniqueItems: cleanItems.length,
-        totalItemsCount: cleanItems.reduce(function (acc, curr) { return acc + curr.quantity; }, 0),
-        subtotal: totalAmount,
-        totalAmount: '$' + totalAmount.toFixed(2),
-        currency: 'USD',
-        isFreeShipping: totalAmount >= 100
-      };
+    var cartItems = readJson('cartItems');
+    if (Array.isArray(cartItems) && cartItems.length > 0) {
+      ecommerceInfo.cartInfo = buildCartInfo(cartItems);
 
       // Push initial State update to ACDL
       window.adobeDataLayer.push({
@@ -243,8 +350,12 @@
 
     window.adobeDataLayer.push(pageLoadPayload);
 
+    if (ecommerceInfo.productInfo) {
+      window.trackACDLProductView(Object.assign({ source: 'pdp' }, ecommerceInfo.productInfo));
+    }
+
     // 6. Print developer console logs
-    console.log(
+    debugLog(
       '%c📊 Adobe Client Data Layer - Event "pageLoaded" Pushed',
       'background: #107c41; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold; font-family: sans-serif;',
       pageLoadPayload
@@ -338,9 +449,10 @@
 
     // State Update and Event Push
     window.adobeDataLayer.push(clickPayload);
+    trackDerivedClickEvents(element, action);
 
     // Print developer console logs
-    console.log(
+    debugLog(
       '%c🖱️ Adobe Client Data Layer - Event "linkClicked" Pushed',
       'background: #0078d4; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold; font-family: sans-serif;',
       clickPayload
@@ -352,14 +464,12 @@
   // ==================================================================
   
   // Helper to push Add to Cart event to ACDL
-  window.trackACDLAddToCart = function (productInfo) {
+  window.trackACDLAddToCart = function (productInfo, cartInfo) {
     window.adobeDataLayer = window.adobeDataLayer || [];
-    window.adobeDataLayer.push({
-      event: 'addToCart',
-      cartItem: productInfo,
-      timestamp: Date.now()
-    });
-    console.log(
+    var payload = { event: 'addToCart', cartItem: productInfo, timestamp: Date.now() };
+    if (cartInfo) payload.cart = cartInfo;
+    window.adobeDataLayer.push(payload);
+    debugLog(
       '%c🛒 ACDL - Event "addToCart" Pushed',
       'background: #e65100; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;',
       productInfo
@@ -367,14 +477,12 @@
   };
 
   // Helper to push Remove from Cart event to ACDL
-  window.trackACDLRemoveFromCart = function (productInfo) {
+  window.trackACDLRemoveFromCart = function (productInfo, cartInfo) {
     window.adobeDataLayer = window.adobeDataLayer || [];
-    window.adobeDataLayer.push({
-      event: 'removeFromCart',
-      cartItem: productInfo,
-      timestamp: Date.now()
-    });
-    console.log(
+    var payload = { event: 'removeFromCart', cartItem: productInfo, timestamp: Date.now() };
+    if (cartInfo) payload.cart = cartInfo;
+    window.adobeDataLayer.push(payload);
+    debugLog(
       '%c🗑️ ACDL - Event "removeFromCart" Pushed',
       'background: #c62828; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;',
       productInfo
@@ -491,7 +599,7 @@
     };
     window.adobeDataLayer.push(acdlPayload);
 
-    console.log(
+    debugLog(
       '%c🎉 ACDL - Event "purchaseCompleted" Pushed',
       'background: #2e7d32; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;',
       acdlPayload
@@ -502,7 +610,7 @@
       window.alloy("sendEvent", {
         xdm: xdmPayload
       }).then(function (result) {
-        console.log(
+        debugLog(
           '%c🚀 Alloy Web SDK - Purchase sendEvent Dispatched Successfully',
           'background: #0052cc; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;',
           result
@@ -523,14 +631,18 @@
   */
 
   // Helper to push User Login event to ACDL
-  window.trackACDLUserLogin = function (userInfo) {
+  window.trackACDLUserLogin = function (rawUser) {
+    // Callers pass the full account record; only whitelisted fields reach the data layer
+    var userInfo = buildUserInfo(rawUser);
+    userInfo.loggedIn = true;
+    userInfo.userType = 'authenticated';
     window.adobeDataLayer = window.adobeDataLayer || [];
     window.adobeDataLayer.push({
       event: 'userLogin',
       user: userInfo,
       timestamp: Date.now()
     });
-    console.log(
+    debugLog(
       '%c👤 ACDL - Event "userLogin" Pushed',
       'background: #6a1b9a; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;',
       userInfo
@@ -550,7 +662,7 @@
       }
     };
     window.adobeDataLayer.push(payload);
-    console.log(
+    debugLog(
       '%c🔍 ACDL - Event "searchInitiated" Pushed',
       'background: #0288d1; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;',
       payload
@@ -571,7 +683,7 @@
       }
     };
     window.adobeDataLayer.push(payload);
-    console.log(
+    debugLog(
       '%c💳 ACDL - Event "checkoutStep" Pushed',
       'background: #7b1fa2; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;',
       payload
@@ -592,7 +704,7 @@
       }
     };
     window.adobeDataLayer.push(payload);
-    console.log(
+    debugLog(
       '%c🏷️ ACDL - Event "promoCodeApplied" Pushed',
       'background: #f57c00; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;',
       payload
@@ -605,15 +717,17 @@
     var payload = {
       event: 'wishlistToggled',
       wishlistItem: {
-        id: productInfo?.id || productInfo?.productId || 'GS001',
+        id: resolveSku(productInfo || {}),
+        sku: resolveSku(productInfo || {}),
         name: productInfo?.name || '',
-        price: productInfo?.price || '',
+        price: typeof productInfo?.price === 'number' ? '$' + productInfo.price.toFixed(2) : (productInfo?.price || ''),
+        priceValue: toNumber(productInfo?.price),
         action: action || 'added',
         timestamp: Date.now()
       }
     };
     window.adobeDataLayer.push(payload);
-    console.log(
+    debugLog(
       '%c❤️ ACDL - Event "wishlistToggled" Pushed',
       'background: #d81b60; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;',
       payload
@@ -629,12 +743,170 @@
       timestamp: Date.now()
     };
     window.adobeDataLayer.push(payload);
-    console.log(
+    debugLog(
       '%c👁️ ACDL - Event "productView" Pushed',
       'background: #00897b; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;',
       payload
     );
   };
+
+  // Helper to push Sign Up event to ACDL
+  window.trackACDLUserSignUp = function (rawUser, method) {
+    var userInfo = buildUserInfo(rawUser);
+    userInfo.loggedIn = true;
+    userInfo.userType = 'authenticated';
+    userInfo.authProvider = method || userInfo.authProvider;
+    var payload = { event: 'userSignUp', user: userInfo, timestamp: Date.now() };
+    window.adobeDataLayer.push(payload);
+    debugLog('%c🆕 ACDL - Event "userSignUp" Pushed', 'background: #6a1b9a; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;', payload);
+  };
+
+  // Helper to push Logout event to ACDL (sent before the session is cleared)
+  window.trackACDLUserLogout = function () {
+    var userInfo = buildUserInfo(readJson('userProfile'));
+    var payload = {
+      event: 'userLogout',
+      user: { userId: userInfo.userId || '', customerId: userInfo.customerId || '' },
+      timestamp: Date.now()
+    };
+    window.adobeDataLayer.push(payload);
+    debugLog('%c👋 ACDL - Event "userLogout" Pushed', 'background: #6a1b9a; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;', payload);
+  };
+
+  // ------------------------------------------------------------------
+  // Derived events from clicks: Quick View product views and PLP filters
+  // ------------------------------------------------------------------
+  function visibleProductCount() {
+    var grid = window.jQuery ? window.jQuery('.isotope-grid') : null;
+    var iso = grid && grid.data('isotope');
+    if (iso) return iso.filteredItems.length;
+    return document.querySelectorAll('.isotope-item').length;
+  }
+
+  function trackDerivedClickEvents(element, action) {
+    if (action === 'Quick View') {
+      var card = element.closest('.block2');
+      if (!card) return;
+      var nameEl = card.querySelector('.js-name-b2');
+      var name = nameEl ? nameEl.textContent.trim() : '';
+      var priceText = (card.querySelector('.stext-105') || {}).textContent || '';
+      var sku = resolveSku({ name: name });
+      window.trackACDLProductView({
+        source: 'quickView', id: sku, productId: sku, sku: sku, name: name,
+        price: priceText.trim(), priceValue: toNumber(priceText),
+        onSale: !!card.querySelector('.old-price'),
+        url: nameEl ? nameEl.getAttribute('href') : '',
+        currency: 'USD', brand: 'GaneshStore'
+      });
+      return;
+    }
+
+    var filterType = '';
+    var filterValue = '';
+    if (element.closest('.filter-tope-group') && element.hasAttribute('data-filter')) {
+      filterType = 'category';
+      filterValue = element.getAttribute('data-filter').replace('.', '').replace('*', 'all');
+    } else {
+      var col = element.closest('.filter-col1, .filter-col2, .filter-col3, .filter-col4');
+      if (col) {
+        filterType = col.classList.contains('filter-col1') ? 'sort' :
+          col.classList.contains('filter-col2') ? 'price' :
+          col.classList.contains('filter-col3') ? 'color' : 'tag';
+        filterValue = element.textContent.trim().toLowerCase();
+      }
+    }
+    if (filterType) {
+      // The grid re-filters behind a short skeleton transition; count once it settles
+      setTimeout(function () {
+        window.trackACDLFilterChange(filterType, filterValue, visibleProductCount());
+      }, 1000);
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Cart & wishlist events from storage changes. Every add/remove path
+  // in the site writes these keys, so diffing them covers all buttons.
+  // Set window.gsSuppressCommerceEvents = true before bulk clears
+  // (order placed, logout) so they are not reported as removals.
+  // ------------------------------------------------------------------
+  function lineKey(item) {
+    return (resolveSku(item) || String(item.name || '')) + '|' + (item.size || '') + '|' + (item.color || '');
+  }
+
+  function parseList(raw) {
+    try {
+      var list = JSON.parse(raw);
+      return Array.isArray(list) ? list : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function diffCart(beforeRaw, afterRaw) {
+    var before = parseList(beforeRaw);
+    var after = parseList(afterRaw);
+    var prevCartId = '';
+    try { prevCartId = localStorage.getItem('gs-cart-id') || ''; } catch (e) {}
+    var beforeMap = {};
+    before.forEach(function (item) { beforeMap[lineKey(item)] = item; });
+    var seen = {};
+    var changes = [];
+
+    after.forEach(function (item) {
+      var key = lineKey(item);
+      seen[key] = true;
+      var oldQty = beforeMap[key] ? (parseInt(beforeMap[key].quantity, 10) || 1) : 0;
+      var delta = (parseInt(item.quantity, 10) || 1) - oldQty;
+      if (delta > 0) changes.push({ type: 'add', item: cleanCartItem(item, delta) });
+      if (delta < 0) changes.push({ type: 'remove', item: cleanCartItem(item, -delta) });
+    });
+    before.forEach(function (item) {
+      if (!seen[lineKey(item)]) changes.push({ type: 'remove', item: cleanCartItem(item) });
+    });
+    if (!changes.length) return;
+
+    var cart = buildCartInfo(after);
+    if (!cart.cartId) cart.cartId = prevCartId;
+    changes.forEach(function (c) {
+      if (c.type === 'add') window.trackACDLAddToCart(c.item, cart);
+      else window.trackACDLRemoveFromCart(c.item, cart);
+    });
+  }
+
+  function diffWishlist(beforeRaw, afterRaw) {
+    var names = function (list) { return list.map(function (w) { return String(w.name || ''); }); };
+    var before = parseList(beforeRaw);
+    var after = parseList(afterRaw);
+    var beforeNames = names(before);
+    var afterNames = names(after);
+    after.forEach(function (item) {
+      if (beforeNames.indexOf(String(item.name || '')) === -1) window.trackACDLWishlistToggle(item, 'added');
+    });
+    before.forEach(function (item) {
+      if (afterNames.indexOf(String(item.name || '')) === -1) window.trackACDLWishlistToggle(item, 'removed');
+    });
+  }
+
+  (function hookCommerceStorage() {
+    var watched = { cartItems: diffCart, wishlist: diffWishlist };
+    try {
+      var proto = window.Storage && window.Storage.prototype;
+      if (!proto || proto.setItem.__gsTracked) return;
+      var originalSetItem = proto.setItem;
+      var tracked = function (key, value) {
+        var handler = this === window.localStorage ? watched[key] : null;
+        var before = handler ? this.getItem(key) : null;
+        originalSetItem.apply(this, arguments);
+        if (handler && !window.gsSuppressCommerceEvents && before !== String(value)) {
+          try { handler(before, String(value)); } catch (e) { debugLog('ACDL commerce diff failed', e); }
+        }
+      };
+      tracked.__gsTracked = true;
+      proto.setItem = tracked;
+    } catch (e) {
+      debugLog('ACDL storage hook unavailable', e);
+    }
+  })();
 
   // Helper to push Filter Change event to ACDL
   window.trackACDLFilterChange = function (filterType, filterValue, resultsCount) {
@@ -649,7 +921,7 @@
       }
     };
     window.adobeDataLayer.push(payload);
-    console.log(
+    debugLog(
       '%c🎯 ACDL - Event "filterApplied" Pushed',
       'background: #546e7a; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;',
       payload
@@ -668,5 +940,3 @@
   }
 
 })();
-
-

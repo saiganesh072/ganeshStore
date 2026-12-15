@@ -344,6 +344,9 @@ $(document).on('click', function(e) {
 // Global Logout action
 function logoutUser(e) {
   if (e) e.preventDefault();
+  if (typeof window.trackACDLUserLogout === 'function') window.trackACDLUserLogout();
+  // Clearing the cart/wishlist on logout is not a shopper removal
+  window.gsSuppressCommerceEvents = true;
   
   document.cookie = "CustomerName=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC;";
   document.cookie = "CustomerNumber=; path=/; expires=Thu, 01 Jan 1970 00:00:00 UTC;";
@@ -424,6 +427,12 @@ function buildSessionUser(account) {
   };
 }
 
+// Sends login / sign-up events to the Adobe Client Data Layer (datalayer.js whitelists the fields)
+function trackAuthEvent(kind, account, method) {
+  const fn = kind === 'signup' ? window.trackACDLUserSignUp : window.trackACDLUserLogin;
+  if (typeof fn === 'function' && account) fn(account, method || account.authProvider || 'password');
+}
+
 function completeCustomerSession(account, message, delay) {
   const sessionUser = buildSessionUser(account);
   localStorage.setItem('ganeshStore_user_mock', JSON.stringify(sessionUser));
@@ -461,6 +470,7 @@ window.handleGoogleSignIn = function() {
         const name = user.displayName || user.email.split('@')[0];
         const account = getCustomerAccountApi().getOrCreateCustomerAccount({ id: user.uid, name, email: user.email, authProvider: 'google' });
         
+        trackAuthEvent('login', account, 'google');
         triggerDisplayMessage('success', `Google Sign-In successful! Customer ID: ${account.customerId}`);
         
         syncUserProfileWithSupabase(user.uid, name, user.email, account.customerId).then(() => {
@@ -477,6 +487,7 @@ window.handleGoogleSignIn = function() {
       const name = `Google User ${randomSuffix}`;
       const email = `google.user.${randomSuffix}@gmail.com`;
       const account = getCustomerAccountApi().getOrCreateCustomerAccount({ name, email, authProvider: 'google' });
+      trackAuthEvent('login', account, 'google');
       completeCustomerSession(account, `Google Sign-In simulated! Customer ID: ${account.customerId}`);
     } catch (error) {
       triggerDisplayMessage('error', error.message);
@@ -526,6 +537,7 @@ window.handleEmailLogin = function(event) {
         const name = user.displayName || user.email.split('@')[0];
         const linkedAccount = account || getCustomerAccountApi().getOrCreateCustomerAccount({ id: user.uid, name, email: user.email, authProvider: 'password' });
         
+        trackAuthEvent('login', linkedAccount, 'password');
         triggerDisplayMessage('success', `Login successful! Customer ID: ${linkedAccount.customerId}`);
         
         syncUserProfileWithSupabase(user.uid, name, user.email, linkedAccount.customerId).then(() => {
@@ -577,6 +589,7 @@ window.handleEmailLogin = function(event) {
         return;
       }
 
+      trackAuthEvent('login', existingUser, 'password');
       completeCustomerSession(existingUser, `Welcome back! Customer ID: ${existingUser.customerId}`);
     };
 
@@ -661,6 +674,7 @@ window.handleEmailSignUp = function(event) {
         return user.updateProfile({ displayName: name }).then(() => {
           user.sendEmailVerification().catch(e => console.error(e));
           
+          trackAuthEvent('signup', account, 'password');
           triggerDisplayMessage('success', `Account created! Your customer ID is ${account.customerId}.`);
           
           syncUserProfileWithSupabase(user.uid, name, user.email, account.customerId).then(() => {
@@ -674,6 +688,7 @@ window.handleEmailSignUp = function(event) {
   } else {
     try {
       const account = getCustomerAccountApi().createCustomerAccount({ name, email, password: pass, authProvider: 'password' });
+      trackAuthEvent('signup', account, 'password');
       completeCustomerSession(account, `Account created! Your customer ID is ${account.customerId}.`, 2600);
     } catch (error) {
       triggerDisplayMessage('error', error.message);

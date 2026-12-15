@@ -3088,6 +3088,8 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
         if (typeof logoutUser === 'function') {
             logoutUser(e);
         } else {
+            if (typeof window.trackACDLUserLogout === 'function') window.trackACDLUserLogout();
+            window.gsSuppressCommerceEvents = true;
             localStorage.removeItem('userProfile');
             localStorage.setItem('user', 'loggedout');
             localStorage.setItem('cartItems', '[]');
@@ -3368,7 +3370,22 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
         });
 
         // 3. Step Progress Tracker Helper
+        var CHECKOUT_STEP_NAMES = { 1: 'Address & Contact', 2: 'Delivery Method', 3: 'Payment Options' };
+        var lastTrackedStep = 0;
+        function trackCheckoutStep(step) {
+            // Step 4 is order placement; nothing is sent on purchase
+            if (step >= 4 || step <= lastTrackedStep || typeof window.trackACDLCheckoutStep !== 'function') return;
+            lastTrackedStep = step;
+            var total = getCart().reduce(function(sum, item) {
+                var unit = item.priceValue !== undefined ? parseFloat(item.priceValue) : parseFloat(String(item.price || '0').replace(/[^\d.]/g, ''));
+                return sum + (unit || 0) * (parseInt(item.quantity, 10) || 1);
+            }, 0);
+            var payment = step === 3 ? ($('.payment-tab-btn.active-tab').attr('data-tab') || 'card') : '';
+            window.trackACDLCheckoutStep(step, CHECKOUT_STEP_NAMES[step], Math.round(total * 100) / 100, payment);
+        }
+
         function updateCheckoutStep(step) {
+            trackCheckoutStep(step);
             for (var i = 1; i <= 4; i++) {
                 var $node = $('#step-node-' + i);
                 $node.removeClass('active completed');
@@ -3495,6 +3512,7 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
         }
 
         renderCheckoutSummary();
+        trackCheckoutStep(1);
 
         // 6. Pre-populate stored coupon if any
         if (activeCouponCode) {
@@ -4021,7 +4039,8 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
                             history.push(orderData);
                             localStorage.setItem('order_history', JSON.stringify(history));
 
-                            // Clear cart and coupon session
+                            // Clear cart and coupon session (an order, not a removal, so no cart events)
+                            window.gsSuppressCommerceEvents = true;
                             saveCart([]);
                             sessionStorage.removeItem('activeDiscountPercentage');
                             sessionStorage.removeItem('activeDiscountAmount');

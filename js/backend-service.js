@@ -847,10 +847,7 @@
 
                 this.saveCart(cart);
 
-                if (window.trackACDLAddToCart) {
-                    window.trackACDLAddToCart(item);
-                }
-
+                // addToCart is reported by datalayer.js when cartItems changes
                 return cart;
             },
 
@@ -966,10 +963,7 @@
                 this.syncWishlistToCloud();
                 $(document).trigger('wishlistUpdated', { added: added, item: item });
 
-                if (window.trackACDLWishlistToggle) {
-                    window.trackACDLWishlistToggle(item, added ? 'add' : 'remove');
-                }
-
+                // wishlistToggled is reported by datalayer.js when the wishlist changes
                 return { added: added, wishlist: wishlist };
             },
 
