@@ -30,14 +30,14 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
     if (!document.querySelector('link[data-gs-experience]')) {
         var link = document.createElement('link');
         link.rel = 'stylesheet';
-        link.href = base + 'css/experience.css?' + ver + '&x=5';
+        link.href = base + 'css/experience.css?' + ver + '&x=6';
         link.setAttribute('data-gs-experience', '');
         document.head.appendChild(link);
     }
     if (!document.querySelector('script[data-gs-experience]')) {
         var load = function () {
             var s = document.createElement('script');
-            s.src = base + 'js/experience.js?' + ver + '&x=5';
+            s.src = base + 'js/experience.js?' + ver + '&x=6';
             s.setAttribute('data-gs-experience', '');
             document.body.appendChild(s);
         };
@@ -732,17 +732,214 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
         renderWishlistPage();
     }
 
-    // Wishlist page dynamic rendering
-    function renderWishlistPage() {
+    // Wishlist page: image-led card grid with a quick-add size tray, unheart + undo, sort, share and recommendations
+    var GS_WL_ICONS = {
+        heart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.4s-7.4-4.5-9.2-9.1C1.5 8 3.5 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.5 0 5.5 3.5 4.2 6.8-1.8 4.6-9.2 9.1-9.2 9.1z"/></svg>',
+        bag: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8L5 8z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>',
+        check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="gs-wl-check-path" d="M5 12.5l4.2 4.2L19 7"/></svg>',
+        share: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5"/><path d="M7.5 8L12 3.5 16.5 8"/><path d="M5 12.5v6A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5v-6"/></svg>',
+        close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>',
+        arrow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'
+    };
+    var GS_WL_SWATCH = { white: '#f5f5f3', black: '#1d1d1f', blue: '#3d6db5', grey: '#9b9ca1', green: '#5b7148', brown: '#7b4b2a', red: '#c2413a' };
+    var gsWlSigRendered = '';
+    var gsWlKeysRendered = null;
+
+    function gsWlEsc(v) {
+        return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+    }
+    function gsWlNum(v) {
+        var m = String(v == null ? '' : v).match(/\d[\d,]*(\.\d+)?/);
+        return m ? parseFloat(m[0].replace(/,/g, '')) : 0;
+    }
+    function gsWlMoney(n) { return '$' + (Math.round(n * 100) / 100).toFixed(2); }
+    function gsWlCap(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
+    function gsWlReducedMotion() {
+        return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+    function gsWlCatalog() {
+        return typeof GANESH_STORE_CATALOG !== 'undefined' ? GANESH_STORE_CATALOG : [];
+    }
+    function gsWlCatalogEntry(item) {
+        var cat = gsWlCatalog();
+        var link = String(item.link || '').split('/').pop().split('?')[0];
+        var i;
+        for (i = 0; i < cat.length; i++) { if (link && cat[i].url === link) return cat[i]; }
+        for (i = 0; i < cat.length; i++) { if (cat[i].name === item.name) return cat[i]; }
+        return null;
+    }
+    function gsWlCartNames() {
+        return getCart().map(function(c) { return c.name; });
+    }
+
+    // Merge a saved entry with live catalog data so price, sizes and colours are always current
+    function gsWlView(item) {
+        var p = gsWlCatalogEntry(item);
+        var saved = gsWlNum(item.price);
+        var now = p ? gsWlNum(p.price) : saved;
+        var was = p && p.was ? gsWlNum(p.was) : 0;
+        var name = p ? p.name : item.name;
+        var badge = null;
+        if (was > now) {
+            badge = { cls: 'sale', text: '\u2212' + Math.round((1 - now / was) * 100) + '%' };
+        } else if (saved > now) {
+            badge = { cls: 'drop', text: 'Price dropped' };
+            was = saved;
+        } else if (p && p.isNew) {
+            badge = { cls: 'new', text: 'New' };
+        }
+        return {
+            key: item.name,
+            item: item,
+            name: name,
+            sku: p ? p.sku : 'GS' + String(name).replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase(),
+            link: p ? p.url : (item.link || 'product.html'),
+            image: p ? p.img : item.image,
+            category: p ? p.category : '',
+            price: now,
+            was: was > now ? was : 0,
+            badge: badge,
+            sizes: p && p.sizes && p.sizes.length ? p.sizes : ['S', 'M', 'L', 'XL'],
+            colors: p && p.colors ? p.colors : [],
+            inBag: gsWlCartNames().indexOf(name) > -1
+        };
+    }
+
+    function gsWlSig() {
+        return JSON.stringify(getWishlist()) + '|' + ($('#gs-wl-sort').val() || 'recent') + '|' + gsWlCartNames().join(',');
+    }
+
+    function gsWlViews() {
+        var views = getWishlist().map(gsWlView).reverse();
+        var sort = $('#gs-wl-sort').val() || 'recent';
+        if (sort === 'low') views.sort(function(a, b) { return a.price - b.price; });
+        if (sort === 'high') views.sort(function(a, b) { return b.price - a.price; });
+        return views;
+    }
+
+    function gsWlCardHtml(v, i, enter) {
+        var colorHtml = '';
+        if (v.colors.length) {
+            colorHtml = '<div class="gs-wl-colors" role="radiogroup" aria-label="Colour">' +
+                v.colors.map(function(c, ci) {
+                    return '<button type="button" role="radio" class="gs-wl-color js-wl-color' + (ci === 0 ? ' is-active' : '') + '"' +
+                        ' aria-checked="' + (ci === 0 ? 'true' : 'false') + '" data-color="' + gsWlEsc(gsWlCap(c)) + '"' +
+                        ' aria-label="' + gsWlEsc(gsWlCap(c)) + '" style="--sw:' + (GS_WL_SWATCH[c] || '#ccc') + '"' +
+                        (v.colors.length === 1 ? ' disabled' : '') + '></button>';
+                }).join('') +
+                '<span class="gs-wl-color-name">' + gsWlEsc(gsWlCap(v.colors[0])) + '</span></div>';
+        }
+        var oneSize = v.sizes.length === 1;
+        var trayHtml = oneSize ? '' :
+            '<div class="gs-wl-tray" aria-hidden="true">' +
+            '  <div class="gs-wl-tray-head"><span>Select size</span>' +
+            '    <button type="button" class="gs-wl-tray-close js-wl-tray-close" aria-label="Close size picker">' + GS_WL_ICONS.close + '</button></div>' +
+            '  <div class="gs-wl-sizes" role="group" aria-label="Sizes for ' + gsWlEsc(v.name) + '">' +
+            v.sizes.map(function(s, si) {
+                return '<button type="button" class="gs-wl-size js-wl-size" style="--j:' + si + '" data-size="' + gsWlEsc(s) + '">' + gsWlEsc(s) + '</button>';
+            }).join('') +
+            '  </div>' +
+            '</div>';
+        return '<article class="gs-wl-card' + (enter ? ' gs-wl-card--enter' : '') + (v.inBag ? ' is-in-bag' : '') + '" role="listitem" data-key="' + gsWlEsc(v.key) + '" style="--i:' + Math.min(i, 8) + '">' +
+            '<div class="gs-wl-media">' +
+            '  <a class="gs-wl-img" href="' + gsWlEsc(v.link) + '" tabindex="-1" aria-hidden="true"><img src="' + gsWlEsc(v.image) + '" alt="" loading="lazy"></a>' +
+            (v.badge ? '<span class="gs-wl-badge gs-wl-badge--' + v.badge.cls + '">' + gsWlEsc(v.badge.text) + '</span>' : '') +
+            '  <button type="button" class="gs-wl-heart js-wl-remove" aria-label="Remove ' + gsWlEsc(v.name) + ' from wishlist" title="Remove from wishlist">' + GS_WL_ICONS.heart + '</button>' +
+            trayHtml +
+            '</div>' +
+            '<div class="gs-wl-body">' +
+            (v.category ? '<p class="gs-wl-cat">' + gsWlEsc(v.category) + '</p>' : '') +
+            '  <h3 class="gs-wl-name"><a href="' + gsWlEsc(v.link) + '">' + gsWlEsc(v.name) + '</a></h3>' +
+            '  <p class="gs-wl-price' + (v.was ? ' is-reduced' : '') + '"><span class="gs-wl-now">' + gsWlMoney(v.price) + '</span>' +
+            (v.was ? ' <s class="gs-wl-was">' + gsWlMoney(v.was) + '</s>' : '') + '</p>' +
+            colorHtml +
+            '  <button type="button" class="gs-wl-atc js-wl-add' + (v.inBag ? ' is-in-bag' : '') + '"' + (v.inBag ? ' aria-label="In your bag, view bag"' : '') + (oneSize ? '' : ' aria-expanded="false"') + '>' +
+            '    <span class="gs-wl-atc-face gs-wl-atc-idle">' + GS_WL_ICONS.bag + (oneSize ? 'Add to bag' : 'Choose size') + '</span>' +
+            '    <span class="gs-wl-atc-face gs-wl-atc-done" aria-hidden="true">' + GS_WL_ICONS.check + 'Added</span>' +
+            '    <span class="gs-wl-atc-face gs-wl-atc-bag" aria-hidden="true">In your bag ' + GS_WL_ICONS.arrow + '</span>' +
+            '  </button>' +
+            '</div>' +
+            '</article>';
+    }
+
+    function gsWlRenderSummary(views) {
+        var total = 0;
+        var onSale = 0;
+        views.forEach(function(v) { total += v.price; if (v.badge && v.badge.cls !== 'new') onSale++; });
+        $('#gs-wl-summary').html(
+            '<span>' + views.length + (views.length === 1 ? ' piece' : ' pieces') + '</span>' +
+            '<span class="gs-wl-dot" aria-hidden="true"></span><span>' + gsWlMoney(total) + ' total</span>' +
+            (onSale ? '<span class="gs-wl-chip">' + onSale + ' on sale</span>' : '')
+        );
+    }
+
+    function gsWlRenderRecs() {
+        var $recs = $('#wishlist-recs');
+        if (!$recs.length) return;
+        var saved = getWishlist().map(function(w) { var p = gsWlCatalogEntry(w); return p ? p.sku : w.name; });
+        var cats = getWishlist().map(function(w) { var p = gsWlCatalogEntry(w); return p ? p.category : ''; });
+        var picks = gsWlCatalog().filter(function(p) { return saved.indexOf(p.sku) === -1; }).sort(function(a, b) {
+            var sa = (cats.indexOf(a.category) > -1 ? 4 : 0) + (a.was ? 2 : 0) + (a.isNew ? 1 : 0);
+            var sb = (cats.indexOf(b.category) > -1 ? 4 : 0) + (b.was ? 2 : 0) + (b.isNew ? 1 : 0);
+            return sb - sa;
+        }).slice(0, 4);
+        if (!picks.length || !getWishlist().length) { $recs.empty().addClass('dis-none'); return; }
+        $recs.removeClass('dis-none').html(
+            '<div class="gs-wl-recs-head"><h2 class="gs-wl-recs-title">You might also like</h2>' +
+            '<a class="gs-wl-recs-link" href="product.html">Shop all ' + GS_WL_ICONS.arrow + '</a></div>' +
+            '<div class="gs-wl-recs-grid">' + picks.map(function(p) {
+                return '<article class="gs-wl-rec">' +
+                    '<div class="gs-wl-rec-media"><a href="' + gsWlEsc(p.url) + '" tabindex="-1" aria-hidden="true"><img src="' + gsWlEsc(p.img) + '" alt="" loading="lazy"></a>' +
+                    '<button type="button" class="gs-wl-rec-save js-wl-rec-save" data-sku="' + gsWlEsc(p.sku) + '" aria-pressed="false" aria-label="Save ' + gsWlEsc(p.name) + ' to wishlist">' + GS_WL_ICONS.heart + '</button></div>' +
+                    '<a class="gs-wl-rec-name" href="' + gsWlEsc(p.url) + '">' + gsWlEsc(p.name) + '</a>' +
+                    '<span class="gs-wl-rec-price">' + gsWlEsc(p.price) + (p.was ? ' <s>' + gsWlEsc(p.was) + '</s>' : '') + '</span>' +
+                    '</article>';
+            }).join('') + '</div>'
+        );
+    }
+
+    function gsWlRects() {
+        var rects = {};
+        $('#wishlist-grid .gs-wl-card').each(function() { rects[this.getAttribute('data-key')] = this.getBoundingClientRect(); });
+        return rects;
+    }
+
+    // FLIP: slide cards from their old position to the new one after a removal or re-sort
+    function gsWlFlip(before) {
+        if (gsWlReducedMotion()) return;
+        $('#wishlist-grid .gs-wl-card').each(function() {
+            var b = before[this.getAttribute('data-key')];
+            if (!b) return;
+            var a = this.getBoundingClientRect();
+            var dx = b.left - a.left;
+            var dy = b.top - a.top;
+            if (!dx && !dy) return;
+            var el = this;
+            el.style.transition = 'none';
+            el.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+            el.getBoundingClientRect();
+            el.style.transition = 'transform 0.55s cubic-bezier(0.22, 1, 0.36, 1)';
+            el.style.transform = '';
+            setTimeout(function() { el.style.transition = ''; }, 600);
+        });
+    }
+
+    function renderWishlistPage(force) {
+        var $grid = $('#wishlist-grid');
+        if (!$grid.length) return;
+        var sig = gsWlSig();
+        if (!force && sig === gsWlSigRendered) return;
+        gsWlSigRendered = sig;
+
         var wishlist = getWishlist();
-        var $tableBody = $('#wishlist-table-body');
-        var $contentArea = $('#wishlist-content');
+        var $content = $('#wishlist-content');
         var $emptyState = $('#wishlist-empty-state');
 
-        if (!$tableBody.length) return; // Not on wishlist page
-
         if (wishlist.length === 0) {
-            $contentArea.addClass('dis-none');
+            $content.addClass('dis-none');
+            $('#wishlist-recs').addClass('dis-none');
             if (!$emptyState.find('.gs-empty').length) {
                 $emptyState.html(gsEmptyStateHtml({
                     icon: 'zmdi-favorite-outline',
@@ -753,45 +950,211 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
                 }));
             }
             $emptyState.removeClass('dis-none');
+            gsWlKeysRendered = [];
             return;
         }
 
         $emptyState.addClass('dis-none');
-        $contentArea.removeClass('dis-none');
-        $tableBody.empty();
+        $content.removeClass('dis-none');
 
-        wishlist.forEach(function(item) {
-            var rowHtml =
-                '<tr class="table_row">' +
-                '  <td class="column-1">' +
-                '    <div class="wishlist-item-img">' +
-                '      <img src="' + item.image + '" alt="IMG">' +
-                '    </div>' +
-                '  </td>' +
-                '  <td class="column-2">' +
-                '    <a href="' + item.link + '" class="hov-cl1 trans-04 stext-115 wishlist-product-name">' + item.name + '</a>' +
-                '  </td>' +
-                '  <td class="column-3 stext-115 wishlist-price-col">' + item.price + '</td>' +
-                '  <td class="column-4 wishlist-actions-col">' +
-                '    <button class="btn-wishlist-add-cart js-add-cart-from-wishlist"' +
-                '            data-name="' + item.name + '"' +
-                '            data-price="' + item.price + '"' +
-                '            data-image="' + item.image + '"' +
-                '            data-link="' + item.link + '">' +
-                '      <span class="btn-atc-text">Add to Cart</span>' +
-                '      <span class="btn-atc-spinner" style="display:none;"><i class="zmdi zmdi-rotate-right zmdi-hc-spin"></i></span>' +
-                '    </button>' +
-                '    <button class="btn-remove-wishlist js-remove-wishlist-item"' +
-                '            data-name="' + item.name + '"' +
-                '            title="Remove from wishlist">' +
-                '      <i class="zmdi zmdi-delete"></i>' +
-                '      <span class="btn-remove-label">Remove</span>' +
-                '    </button>' +
-                '  </td>' +
-                '</tr>';
-            $tableBody.append(rowHtml);
+        var views = gsWlViews();
+        var prevKeys = gsWlKeysRendered;
+        var before = prevKeys ? gsWlRects() : {};
+        $grid.html(views.map(function(v, i) {
+            return gsWlCardHtml(v, i, !prevKeys || prevKeys.indexOf(v.key) === -1);
+        }).join(''));
+        gsWlKeysRendered = views.map(function(v) { return v.key; });
+        if (prevKeys) gsWlFlip(before);
+        gsWlRenderSummary(views);
+        gsWlRenderRecs();
+    }
+
+    function gsWlCardView($card) {
+        var key = $card.attr('data-key');
+        var item = getWishlist().filter(function(w) { return w.name === key; })[0];
+        return item ? gsWlView(item) : null;
+    }
+
+    function gsWlCloseTrays($except) {
+        $('#wishlist-grid .gs-wl-card.is-picking').not($except || $()).each(function() {
+            $(this).removeClass('is-picking')
+                .find('.gs-wl-tray').attr('aria-hidden', 'true').end()
+                .find('.js-wl-add').attr('aria-expanded', 'false');
         });
     }
+
+    function gsWlAddToBag($card, v, size) {
+        var $btn = $card.find('.js-wl-add');
+        var color = $card.find('.js-wl-color.is-active').attr('data-color') || 'Default';
+        var sizeVal = size === 'One Size' ? 'One Size' : 'Size ' + size;
+        gsWlCloseTrays();
+        $btn.addClass('is-loading');
+
+        setTimeout(function() {
+            var cart = getCart();
+            var existing = null;
+            for (var i = 0; i < cart.length; i++) {
+                if (cart[i].name === v.name && cart[i].size === sizeVal && cart[i].color === color) { existing = cart[i]; break; }
+            }
+            if (existing) {
+                existing.quantity = (parseInt(existing.quantity, 10) || 1) + 1;
+            } else {
+                cart.push({
+                    id: v.sku, sku: v.sku, SKU: v.sku,
+                    name: v.name,
+                    price: gsWlMoney(v.price),
+                    priceValue: v.price,
+                    quantity: 1,
+                    image: v.image,
+                    size: sizeVal,
+                    color: color
+                });
+            }
+
+            if (window.GaneshDataLayer && typeof window.GaneshDataLayer.trackAddToCart === 'function') {
+                window.GaneshDataLayer.trackAddToCart({ name: v.name, price: gsWlMoney(v.price), quantity: 1 });
+            }
+
+            saveCart(cart);
+            renderSideDrawerCart();
+            $(document).trigger('cartUpdated');
+            gsWlSigRendered = gsWlSig();
+
+            $btn.removeClass('is-loading').addClass('is-added').attr('aria-label', 'Added to bag');
+            setTimeout(function() {
+                $btn.removeClass('is-added').addClass('is-in-bag').attr('aria-label', 'In your bag, view bag').removeAttr('aria-expanded');
+                $card.addClass('is-in-bag');
+            }, 1300);
+
+            showPremiumToast('<strong>' + gsWlEsc(v.name) + '</strong>', 'cart-success', {
+                image: v.image,
+                title: 'Added to Cart',
+                meta: gsWlMoney(v.price) + ' &middot; ' + gsWlEsc(sizeVal) + (color !== 'Default' ? ' &middot; ' + gsWlEsc(color) : ''),
+                action: { label: 'View Cart', href: 'shoping-cart.html' },
+                duration: 3500
+            });
+        }, 450);
+    }
+
+    $(document).off('.gswl');
+
+    $(document).on('click.gswl', '#wishlist-grid .js-wl-add', function(e) {
+        e.preventDefault();
+        var $btn = $(this);
+        var $card = $btn.closest('.gs-wl-card');
+        if ($btn.hasClass('is-loading') || $btn.hasClass('is-added')) return;
+        if ($btn.hasClass('is-in-bag')) { window.location.href = 'shoping-cart.html'; return; }
+        var v = gsWlCardView($card);
+        if (!v) return;
+        if (v.sizes.length === 1) { gsWlAddToBag($card, v, v.sizes[0]); return; }
+        if ($card.hasClass('is-picking')) { gsWlCloseTrays(); return; }
+        gsWlCloseTrays($card);
+        $card.addClass('is-picking');
+        $card.find('.gs-wl-tray').attr('aria-hidden', 'false');
+        $btn.attr('aria-expanded', 'true');
+        setTimeout(function() { $card.find('.js-wl-size').first().trigger('focus'); }, 60);
+    });
+
+    $(document).on('click.gswl', '#wishlist-grid .js-wl-size', function(e) {
+        e.preventDefault();
+        var $card = $(this).closest('.gs-wl-card');
+        var v = gsWlCardView($card);
+        if (v) gsWlAddToBag($card, v, $(this).attr('data-size'));
+    });
+
+    $(document).on('click.gswl', '#wishlist-grid .js-wl-tray-close', function(e) {
+        e.preventDefault();
+        var $card = $(this).closest('.gs-wl-card');
+        gsWlCloseTrays();
+        $card.find('.js-wl-add').trigger('focus');
+    });
+
+    $(document).on('click.gswl', function(e) {
+        if (!$(e.target).closest('.gs-wl-card.is-picking').length) gsWlCloseTrays();
+    });
+
+    $(document).on('keydown.gswl', function(e) {
+        if (e.key === 'Escape' && $('#wishlist-grid .gs-wl-card.is-picking').length) gsWlCloseTrays();
+    });
+
+    $(document).on('click.gswl', '#wishlist-grid .js-wl-color', function(e) {
+        e.preventDefault();
+        var $c = $(this);
+        $c.siblings('.js-wl-color').removeClass('is-active').attr('aria-checked', 'false');
+        $c.addClass('is-active').attr('aria-checked', 'true');
+        $c.siblings('.gs-wl-color-name').text($c.attr('data-color'));
+    });
+
+    $(document).on('click.gswl', '#wishlist-grid .js-wl-remove', function(e) {
+        e.preventDefault();
+        var $card = $(this).closest('.gs-wl-card');
+        if ($card.hasClass('is-leaving')) return;
+        var key = $card.attr('data-key');
+        var list = getWishlist();
+        var index = -1;
+        for (var i = 0; i < list.length; i++) { if (list[i].name === key) { index = i; break; } }
+        if (index === -1) return;
+        var removed = list.splice(index, 1)[0];
+        saveWishlist(list);
+        gsWlSigRendered = gsWlSig();
+        gsWlKeysRendered = (gsWlKeysRendered || []).filter(function(k) { return k !== key; });
+
+        var quick = gsWlReducedMotion();
+        $card.addClass('is-unhearting');
+        setTimeout(function() { $card.addClass('is-leaving'); }, quick ? 0 : 280);
+        setTimeout(function() {
+            var before = gsWlRects();
+            $card.remove();
+            gsWlFlip(before);
+            if (!getWishlist().length) {
+                renderWishlistPage(true);
+            } else {
+                gsWlRenderSummary(gsWlViews());
+                gsWlRenderRecs();
+            }
+        }, quick ? 0 : 640);
+
+        showPremiumToast('<strong>' + gsWlEsc(gsWlView(removed).name) + '</strong> removed from your wishlist.', 'info', {
+            action: {
+                label: 'Undo',
+                onClick: function() {
+                    var current = getWishlist();
+                    if (current.some(function(w) { return w.name === removed.name; })) return;
+                    current.splice(Math.min(index, current.length), 0, removed);
+                    saveWishlist(current);
+                    renderWishlistPage(true);
+                }
+            },
+            duration: 5000
+        });
+    });
+
+    $(document).on('click.gswl', '#wishlist-recs .js-wl-rec-save', function(e) {
+        e.preventDefault();
+        var $btn = $(this);
+        if ($btn.attr('aria-pressed') === 'true') return;
+        var sku = $btn.attr('data-sku');
+        var p = gsWlCatalog().filter(function(x) { return x.sku === sku; })[0];
+        if (!p) return;
+        $btn.attr('aria-pressed', 'true').addClass('is-saved');
+        var list = getWishlist();
+        if (!list.some(function(w) { return w.name === p.name; })) {
+            list.push({ name: p.name, price: p.price, image: p.img, link: p.url });
+            saveWishlist(list);
+        }
+        showPremiumToast('<strong>' + gsWlEsc(p.name) + '</strong> has been added to your wishlist.', 'success');
+        setTimeout(function() {
+            renderWishlistPage(true);
+            if (!gsWlReducedMotion()) {
+                var top = $('#wishlist-content').offset().top - 110;
+                if ($(window).scrollTop() > top) $('html, body').animate({ scrollTop: top }, 500);
+            }
+        }, gsWlReducedMotion() ? 0 : 450);
+    });
+
+    $(document).on('change.gswl', '#gs-wl-sort', function() {
+        renderWishlistPage(true);
+    });
 
     // Helper to get cookies by name
     function getCookieValue(name) {
@@ -1767,9 +2130,12 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
             contentInner += '<span class="premium-toast-message" style="flex-grow: 1;">' + message + '</span>';
         }
 
-        var actionHtml = (options && options.action)
-            ? '<a class="premium-toast-action" href="' + options.action.href + '">' + options.action.label + '</a>'
-            : '';
+        var actionHtml = '';
+        if (options && options.action) {
+            actionHtml = options.action.onClick
+                ? '<button type="button" class="premium-toast-action">' + options.action.label + '</button>'
+                : '<a class="premium-toast-action" href="' + options.action.href + '">' + options.action.label + '</a>';
+        }
         
         var toastHtml = 
             '<div id="' + toastId + '" class="premium-toast-item premium-toast-' + (type || 'info') + '" role="status" aria-live="polite">' +
@@ -1817,6 +2183,14 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
             }, 400);
         }
         
+        if (options && options.action && options.action.onClick) {
+            $toast.find('button.premium-toast-action').on('click', function(e) {
+                e.preventDefault();
+                options.action.onClick();
+                closeToast();
+            });
+        }
+
         // Manual dismiss on close click
         $toast.find('.premium-toast-close').on('click', function(e) {
             e.preventDefault();
@@ -1879,6 +2253,8 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
         if (!price) {
             price = $('.mtext-106').first().text().trim();
         }
+        var priceOnly = price.match(/\$\s?[\d,]+(\.\d+)?/);
+        if (priceOnly) price = priceOnly[0].replace(/\s/g, '');
         
         var img = $row.find('.wrap-pic-w img').first().attr('src') || $row.find('img').first().attr('src');
         if (!img) {
@@ -2034,16 +2410,29 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
     // Handle Share Wishlist Click
     $(document).off('click', '.js-share-wishlist').on('click', '.js-share-wishlist', function(e) {
         e.preventDefault();
-        var dummyUrl = window.location.origin + window.location.pathname + '?shared=true';
-        
-        var tempInput = document.createElement("input");
-        tempInput.value = dummyUrl;
-        document.body.appendChild(tempInput);
-        tempInput.select();
-        document.execCommand("copy");
-        document.body.removeChild(tempInput);
-
-        showPremiumToast('Wishlist link successfully copied to clipboard! Share it with friends.', 'success');
+        var shareUrl = window.location.origin + window.location.pathname;
+        var names = getWishlist().map(function(w) { return w.name; });
+        var copied = function() { showPremiumToast('Wishlist link copied. Share it with friends.', 'success'); };
+        var legacyCopy = function() {
+            var tempInput = document.createElement('input');
+            tempInput.value = shareUrl;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            copied();
+        };
+        if (navigator.share) {
+            navigator.share({
+                title: 'My GaneshStore wishlist',
+                text: names.length ? 'Pieces I love: ' + names.slice(0, 4).join(', ') + (names.length > 4 ? ' and more' : '') : 'My GaneshStore wishlist',
+                url: shareUrl
+            }).catch(function() {});
+        } else if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(shareUrl).then(copied, legacyCopy);
+        } else {
+            legacyCopy();
+        }
     });
 
     /*==================================================================
@@ -2866,11 +3255,12 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
         // 1. Add to wishlist
         var wishlist = getWishlist();
         if (!wishlist.some(function(i) { return i.name === name; })) {
+            var savedProduct = (typeof GANESH_STORE_CATALOG !== 'undefined' ? GANESH_STORE_CATALOG : []).filter(function(p) { return p.name === name; })[0];
             wishlist.push({
                 name: name,
                 price: price,
                 image: image,
-                link: 'product-detail.html'
+                link: savedProduct ? savedProduct.url : 'product-detail.html'
             });
             saveWishlist(wishlist);
         }
@@ -5165,27 +5555,27 @@ $(document).ready(function() {
 
 // Master Store Catalog for instant global search across all pages
 var GANESH_STORE_CATALOG = [
-    { id: '1', sku: 'GS001', name: 'Essential Cotton Crew Tee', price: '$16.64', category: 'Women', tag: '.women', img: 'images/product-01.jpg', url: 'p-Esprit-Ruffle-Shirt.html', colors: ['white','black'], tags: ['fashion'], short: "An everyday essential in soft combed-cotton jersey with a relaxed fit and a clean crew neckline." },
-    { id: '2', sku: 'GS002', name: 'Tailored Poplin Shirt', price: '$35.31', category: 'Women', tag: '.women', img: 'images/product-02.jpg', url: 'p-Herschel-supply.html', colors: ['white','blue'], tags: ['fashion'], short: "A crisp tailored shirt in stretch cotton poplin with a sharp point collar and three-quarter sleeves." },
-    { id: '3', sku: 'GS003', name: 'Gingham Short-Sleeve Shirt', price: '$25.50', category: 'Men', tag: '.men', img: 'images/product-03.jpg', url: 'p-Only-Check-Trouser.html', colors: ['blue','white'], tags: ['fashion'], short: "Lightweight cotton in a fresh blue gingham check, cut for an easy modern fit." },
-    { id: '4', sku: 'GS004', name: 'Classic Trench Coat', price: '$75.00', was: '$93.75', category: 'Women', tag: '.women', img: 'images/product-04.jpg', url: 'p-Classic-Trench-Coat.html', colors: ['green','black'], tags: ['fashion','crafts'], short: "A belted trench in water-resistant cotton twill, finished with a plush faux-fur collar." },
-    { id: '5', sku: 'GS005', name: 'Washed Denim Overshirt', price: '$34.75', category: 'Women', tag: '.women', img: 'images/product-05.jpg', url: 'p-Front-Pocket-Jumper.html', colors: ['grey','black'], tags: ['denim','streetstyle'], short: "A washed denim overshirt with twin chest pockets and a relaxed, oversized fit." },
-    { id: '6', sku: 'GS006', name: 'Vintage Inspired Classic', price: '$93.20', was: '$116.50', category: 'Watches', tag: '.watches', img: 'images/product-06.jpg', url: 'p-Vintage-Inspired-Classic.html', colors: ['black'], tags: ['lifestyle'], short: "A matte-black minimalist watch with rose-gold hands and a smooth leather strap." },
-    { id: '7', sku: 'GS007', name: 'Houndstooth Tailored Blazer', price: '$52.66', category: 'Women', tag: '.women', img: 'images/product-07.jpg', url: 'p-Shirt-in-Stretch-Cotton.html', colors: ['grey','black'], tags: ['crafts','fashion'], short: "Sharp single-button tailoring in a soft houndstooth weave with flap pockets." },
-    { id: '8', sku: 'GS008', name: 'Cactus Print Tee', price: '$18.96', category: 'Women', tag: '.women', img: 'images/product-08.jpg', url: 'p-Pieces-Metallic-Printed.html', colors: ['white'], tags: ['crafts','fashion'], short: "A soft white cotton tee with a playful hand-drawn cactus print." },
-    { id: '9', sku: 'GS009', name: 'Converse All Star Hi Plimsolls', price: '$75.00', category: 'Shoes', tag: '.shoes', img: 'images/product-09.jpg', url: 'p-Converse-All-Star-Hi-Plimsolls.html', colors: ['black','white'], tags: ['streetstyle'], short: "The iconic canvas high-top with a vulcanised rubber sole and contrast toe cap." },
-    { id: '10', sku: 'GS010', name: 'Fitted Crop Tee', price: '$25.85', category: 'Women', tag: '.women', img: 'images/product-10.jpg', url: 'p-Femme-T-Shirt-In-Stripe.html', colors: ['black','white'], tags: ['streetstyle','fashion'], short: "A fitted cropped tee in stretch cotton with neat cap sleeves." },
-    { id: '11', sku: 'GS011', name: 'Sky Gingham Oxford Shirt', price: '$63.16', was: '$78.95', category: 'Men', tag: '.men', img: 'images/product-11.jpg', url: 'p-Herschel-supply-men.html', colors: ['blue','white'], tags: ['fashion'], short: "A slim long-sleeve shirt in a soft sky-blue gingham check." },
-    { id: '12', sku: 'GS012', name: 'Full-Grain Leather Belt', price: '$63.15', category: 'Men', tag: '.men', img: 'images/product-12.jpg', url: 'p-Herschel-supply-watch.html', colors: ['brown','black'], tags: ['lifestyle','crafts'], short: "Rich brown full-grain leather with a brushed silver-tone buckle." },
-    { id: '13', sku: 'GS013', name: 'Rolled-Sleeve Scoop Tee', price: '$18.49', category: 'Women', tag: '.women', img: 'images/product-13.jpg', url: 'p-T-Shirt-with-Sleeve.html', colors: ['white','grey'], tags: ['fashion'], short: "A relaxed scoop-neck tee with rolled sleeves in soft cotton jersey." },
-    { id: '14', sku: 'GS014', name: 'Rose Embroidered Crop Top', price: '$54.79', was: '$68.49', category: 'Women', tag: '.women', img: 'images/product-14.jpg', url: 'p-Pretty-Little-Thing.html', colors: ['black'], tags: ['crafts','streetstyle'], short: "A boxy cropped tee with a cut-out V-neck and an embroidered rose patch." },
-    { id: '15', sku: 'GS015', name: 'Mini Silver Mesh Watch', price: '$86.85', category: 'Watches', tag: '.watches', img: 'images/product-15.jpg', url: 'p-Mini-Silver-Mesh-Watch.html', colors: ['black','grey'], tags: ['lifestyle'], short: "An all-black minimalist watch on an adjustable Milanese mesh strap." },
-    { id: '16', sku: 'GS016', name: 'Drapey Scoop-Neck Tee', price: '$29.64', category: 'Women', tag: '.women', img: 'images/product-16.jpg', url: 'p-Square-Neck-Back.html', colors: ['grey','black'], tags: ['fashion'], short: "A drapey scoop-neck tee in a soft cotton-modal blend, made for easy days." },
-    { id: '17', sku: 'GS017', name: 'Roll-Top Canvas Backpack', price: '$68.00', isNew: true, category: 'Bags', tag: '.bag', img: 'images/product-68.jpg', url: 'p-Roll-Top-Canvas-Backpack.html', colors: ['grey','black'], tags: ['lifestyle','streetstyle'], short: "A roll-top backpack in waxed cotton canvas with leather buckle straps and a padded laptop sleeve." },
-    { id: '18', sku: 'GS018', name: 'Olive City Backpack', price: '$54.50', isNew: true, category: 'Bags', tag: '.bag', img: 'images/product-69.jpg', url: 'p-Olive-City-Backpack.html', colors: ['green','black'], tags: ['lifestyle'], short: "A lightweight everyday backpack in smooth olive neoprene with gold-tone hardware." },
-    { id: '19', sku: 'GS019', name: 'Leather Platform Ankle Boots', price: '$89.00', isNew: true, category: 'Shoes', tag: '.shoes', img: 'images/product-70.jpg', url: 'p-Leather-Platform-Ankle-Boots.html', colors: ['black'], tags: ['streetstyle'], short: "Smooth black leather ankle boots on a chunky platform sole with side zips." },
-    { id: '20', sku: 'GS020', name: 'Windowpane Wool Blazer', price: '$98.00', isNew: true, category: 'Men', tag: '.men', img: 'images/product-71.jpg', url: 'p-Windowpane-Wool-Blazer.html', colors: ['grey','black'], tags: ['crafts','fashion'], short: "A charcoal windowpane-check blazer in a soft wool blend with notch lapels." },
-    { id: '21', sku: 'GS021', name: 'Sherpa-Lined Denim Jacket', price: '$84.00', isNew: true, category: 'Men', tag: '.men', img: 'images/product-72.jpg', url: 'p-Sherpa-Lined-Denim-Jacket.html', colors: ['blue'], tags: ['denim','streetstyle'], short: "A classic trucker jacket in mid-wash denim, fully lined with warm sherpa fleece." }
+    { id: '1', sku: 'GS001', name: 'Essential Cotton Crew Tee', price: '$16.64', category: 'Women', tag: '.women', img: 'images/product-01.jpg', url: 'p-Esprit-Ruffle-Shirt.html', colors: ['white','black'], sizes: ['S','M','L','XL'], tags: ['fashion'], short: "An everyday essential in soft combed-cotton jersey with a relaxed fit and a clean crew neckline." },
+    { id: '2', sku: 'GS002', name: 'Tailored Poplin Shirt', price: '$35.31', category: 'Women', tag: '.women', img: 'images/product-02.jpg', url: 'p-Herschel-supply.html', colors: ['white','blue'], sizes: ['S','M','L','XL'], tags: ['fashion'], short: "A crisp tailored shirt in stretch cotton poplin with a sharp point collar and three-quarter sleeves." },
+    { id: '3', sku: 'GS003', name: 'Gingham Short-Sleeve Shirt', price: '$25.50', category: 'Men', tag: '.men', img: 'images/product-03.jpg', url: 'p-Only-Check-Trouser.html', colors: ['blue','white'], sizes: ['S','M','L','XL'], tags: ['fashion'], short: "Lightweight cotton in a fresh blue gingham check, cut for an easy modern fit." },
+    { id: '4', sku: 'GS004', name: 'Classic Trench Coat', price: '$75.00', was: '$93.75', category: 'Women', tag: '.women', img: 'images/product-04.jpg', url: 'p-Classic-Trench-Coat.html', colors: ['green','black'], sizes: ['S','M','L','XL'], tags: ['fashion','crafts'], short: "A belted trench in water-resistant cotton twill, finished with a plush faux-fur collar." },
+    { id: '5', sku: 'GS005', name: 'Washed Denim Overshirt', price: '$34.75', category: 'Women', tag: '.women', img: 'images/product-05.jpg', url: 'p-Front-Pocket-Jumper.html', colors: ['grey','black'], sizes: ['S','M','L','XL'], tags: ['denim','streetstyle'], short: "A washed denim overshirt with twin chest pockets and a relaxed, oversized fit." },
+    { id: '6', sku: 'GS006', name: 'Vintage Inspired Classic', price: '$93.20', was: '$116.50', category: 'Watches', tag: '.watches', img: 'images/product-06.jpg', url: 'p-Vintage-Inspired-Classic.html', colors: ['black'], sizes: ['One Size'], tags: ['lifestyle'], short: "A matte-black minimalist watch with rose-gold hands and a smooth leather strap." },
+    { id: '7', sku: 'GS007', name: 'Houndstooth Tailored Blazer', price: '$52.66', category: 'Women', tag: '.women', img: 'images/product-07.jpg', url: 'p-Shirt-in-Stretch-Cotton.html', colors: ['grey','black'], sizes: ['S','M','L','XL'], tags: ['crafts','fashion'], short: "Sharp single-button tailoring in a soft houndstooth weave with flap pockets." },
+    { id: '8', sku: 'GS008', name: 'Cactus Print Tee', price: '$18.96', category: 'Women', tag: '.women', img: 'images/product-08.jpg', url: 'p-Pieces-Metallic-Printed.html', colors: ['white'], sizes: ['S','M','L','XL'], tags: ['crafts','fashion'], short: "A soft white cotton tee with a playful hand-drawn cactus print." },
+    { id: '9', sku: 'GS009', name: 'Converse All Star Hi Plimsolls', price: '$75.00', category: 'Shoes', tag: '.shoes', img: 'images/product-09.jpg', url: 'p-Converse-All-Star-Hi-Plimsolls.html', colors: ['black','white'], sizes: ['6','7','8','9','10'], tags: ['streetstyle'], short: "The iconic canvas high-top with a vulcanised rubber sole and contrast toe cap." },
+    { id: '10', sku: 'GS010', name: 'Fitted Crop Tee', price: '$25.85', category: 'Women', tag: '.women', img: 'images/product-10.jpg', url: 'p-Femme-T-Shirt-In-Stripe.html', colors: ['black','white'], sizes: ['S','M','L','XL'], tags: ['streetstyle','fashion'], short: "A fitted cropped tee in stretch cotton with neat cap sleeves." },
+    { id: '11', sku: 'GS011', name: 'Sky Gingham Oxford Shirt', price: '$63.16', was: '$78.95', category: 'Men', tag: '.men', img: 'images/product-11.jpg', url: 'p-Herschel-supply-men.html', colors: ['blue','white'], sizes: ['S','M','L','XL'], tags: ['fashion'], short: "A slim long-sleeve shirt in a soft sky-blue gingham check." },
+    { id: '12', sku: 'GS012', name: 'Full-Grain Leather Belt', price: '$63.15', category: 'Men', tag: '.men', img: 'images/product-12.jpg', url: 'p-Herschel-supply-watch.html', colors: ['brown','black'], sizes: ['One Size'], tags: ['lifestyle','crafts'], short: "Rich brown full-grain leather with a brushed silver-tone buckle." },
+    { id: '13', sku: 'GS013', name: 'Rolled-Sleeve Scoop Tee', price: '$18.49', category: 'Women', tag: '.women', img: 'images/product-13.jpg', url: 'p-T-Shirt-with-Sleeve.html', colors: ['white','grey'], sizes: ['S','M','L','XL'], tags: ['fashion'], short: "A relaxed scoop-neck tee with rolled sleeves in soft cotton jersey." },
+    { id: '14', sku: 'GS014', name: 'Rose Embroidered Crop Top', price: '$54.79', was: '$68.49', category: 'Women', tag: '.women', img: 'images/product-14.jpg', url: 'p-Pretty-Little-Thing.html', colors: ['black'], sizes: ['S','M','L','XL'], tags: ['crafts','streetstyle'], short: "A boxy cropped tee with a cut-out V-neck and an embroidered rose patch." },
+    { id: '15', sku: 'GS015', name: 'Mini Silver Mesh Watch', price: '$86.85', category: 'Watches', tag: '.watches', img: 'images/product-15.jpg', url: 'p-Mini-Silver-Mesh-Watch.html', colors: ['black','grey'], sizes: ['One Size'], tags: ['lifestyle'], short: "An all-black minimalist watch on an adjustable Milanese mesh strap." },
+    { id: '16', sku: 'GS016', name: 'Drapey Scoop-Neck Tee', price: '$29.64', category: 'Women', tag: '.women', img: 'images/product-16.jpg', url: 'p-Square-Neck-Back.html', colors: ['grey','black'], sizes: ['S','M','L','XL'], tags: ['fashion'], short: "A drapey scoop-neck tee in a soft cotton-modal blend, made for easy days." },
+    { id: '17', sku: 'GS017', name: 'Roll-Top Canvas Backpack', price: '$68.00', isNew: true, category: 'Bags', tag: '.bag', img: 'images/product-68.jpg', url: 'p-Roll-Top-Canvas-Backpack.html', colors: ['grey','black'], sizes: ['One Size'], tags: ['lifestyle','streetstyle'], short: "A roll-top backpack in waxed cotton canvas with leather buckle straps and a padded laptop sleeve." },
+    { id: '18', sku: 'GS018', name: 'Olive City Backpack', price: '$54.50', isNew: true, category: 'Bags', tag: '.bag', img: 'images/product-69.jpg', url: 'p-Olive-City-Backpack.html', colors: ['green','black'], sizes: ['One Size'], tags: ['lifestyle'], short: "A lightweight everyday backpack in smooth olive neoprene with gold-tone hardware." },
+    { id: '19', sku: 'GS019', name: 'Leather Platform Ankle Boots', price: '$89.00', isNew: true, category: 'Shoes', tag: '.shoes', img: 'images/product-70.jpg', url: 'p-Leather-Platform-Ankle-Boots.html', colors: ['black'], sizes: ['5','6','7','8','9'], tags: ['streetstyle'], short: "Smooth black leather ankle boots on a chunky platform sole with side zips." },
+    { id: '20', sku: 'GS020', name: 'Windowpane Wool Blazer', price: '$98.00', isNew: true, category: 'Men', tag: '.men', img: 'images/product-71.jpg', url: 'p-Windowpane-Wool-Blazer.html', colors: ['grey','black'], sizes: ['S','M','L','XL'], tags: ['crafts','fashion'], short: "A charcoal windowpane-check blazer in a soft wool blend with notch lapels." },
+    { id: '21', sku: 'GS021', name: 'Sherpa-Lined Denim Jacket', price: '$84.00', isNew: true, category: 'Men', tag: '.men', img: 'images/product-72.jpg', url: 'p-Sherpa-Lined-Denim-Jacket.html', colors: ['blue'], sizes: ['S','M','L','XL'], tags: ['denim','streetstyle'], short: "A classic trucker jacket in mid-wash denim, fully lined with warm sherpa fleece." }
 ];
 
 // Feature 1: Smart Live Search Overlay Engine
