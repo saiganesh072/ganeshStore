@@ -1578,3 +1578,97 @@
     margin: 0 !important;
   }
 }
+/* ==================================================================
+   Quick View: fits the viewport, page behind stays still
+   ================================================================== */
+html.gs-modal-open,
+html.gs-modal-open body {
+  overflow: hidden !important;
+}
+
+.wrap-modal1 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px !important;
+  overflow: hidden !important;
+  overscroll-behavior: contain;
+}
+
+.wrap-modal1 > .container {
+  width: 100%;
+  max-width: 1120px;
+  max-height: 100%;
+  padding: 0;
+}
+
+.wrap-modal1 .how-pos3-parent {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
+  padding: 44px 28px 24px !important;
+  overflow: hidden;
+}
+
+/* Only the content scrolls, inside the sheet, when the window is short */
+.wrap-modal1 .how-pos3-parent > .row {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.wrap-modal1 .how-pos3-parent > .row > [class*="col-"] { padding-bottom: 8px !important; }
+
+/* Keep the photo inside the sheet height on desktop */
+@media (min-width: 768px) {
+  .wrap-modal1 .wrap-pic-w img {
+    width: 100%;
+    max-height: calc(100vh - 150px);
+    max-height: calc(100dvh - 150px);
+    object-fit: cover;
+    object-position: center top;
+  }
+}
+
+/* The template's close icon is white; show it dark on the light button */
+.wrap-modal1 .how-pos3 {
+  z-index: 5;
+  top: 14px !important;
+  right: 14px !important;
+  background: rgba(15, 23, 42, 0.06) !important;
+  cursor: pointer;
+  transition: background var(--gs-dur-fast), transform var(--gs-dur-fast) var(--gs-ease-spring);
+}
+
+.wrap-modal1 .how-pos3:hover { background: rgba(15, 23, 42, 0.12) !important; transform: rotate(90deg); }
+.wrap-modal1 .how-pos3:focus-visible { outline: 2px solid var(--gs-accent); outline-offset: 2px; }
+.wrap-modal1 .how-pos3 img { width: 14px; filter: invert(1) brightness(0.25); }
+
+.gs-qv-details {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  color: var(--gs-accent);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.gs-qv-details:hover { color: var(--gs-ink); text-decoration: none; }
+.gs-qv-details i { transition: transform 0.25s var(--gs-ease-out); }
+.gs-qv-details:hover i { transform: translateX(3px); }
+
+@media (max-width: 767px) {
+  .wrap-modal1 { align-items: flex-end; padding: 12px 0 0 !important; }
+  .wrap-modal1 .how-pos3-parent {
+    max-height: calc(100vh - 12px);
+    max-height: calc(100dvh - 12px);
+    padding: 52px 16px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+    border-radius: 24px 24px 0 0 !important;
+  }
+}

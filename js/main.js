@@ -30,14 +30,14 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
     if (!document.querySelector('link[data-gs-experience]')) {
         var link = document.createElement('link');
         link.rel = 'stylesheet';
-        link.href = base + 'css/experience.css?' + ver + '&x=4';
+        link.href = base + 'css/experience.css?' + ver + '&x=5';
         link.setAttribute('data-gs-experience', '');
         document.head.appendChild(link);
     }
     if (!document.querySelector('script[data-gs-experience]')) {
         var load = function () {
             var s = document.createElement('script');
-            s.src = base + 'js/experience.js?' + ver + '&x=4';
+            s.src = base + 'js/experience.js?' + ver + '&x=5';
             s.setAttribute('data-gs-experience', '');
             document.body.appendChild(s);
         };
@@ -484,7 +484,7 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
         var $block = $btn.closest('.block2');
         if (!$block.length) {
             // Fallback if not inside .block2 card
-            $('.js-modal1').addClass('show-modal1');
+            gsOpenQuickView($('.js-modal1'));
             return;
         }
 
@@ -548,12 +548,36 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
         });
 
         // 4. Open modal
+        var product = (typeof GANESH_STORE_CATALOG !== 'undefined' ? GANESH_STORE_CATALOG : []).filter(function(p) {
+            return p.url === String(link).split('?')[0];
+        })[0];
+        var $desc = $modal.find('.stext-102.cl3.p-t-23').first();
+        if (product && product.short) $desc.text(product.short);
+        var $details = $modal.find('.gs-qv-details');
+        if (!$details.length) $details = $('<a class="gs-qv-details">View full details <i class="zmdi zmdi-arrow-right" aria-hidden="true"></i></a>').insertAfter($desc);
+        $details.attr('href', link);
+
         $modal.find('.js-addcart-detail').off('click');
-        $modal.addClass('show-modal1');
+        gsOpenQuickView($modal);
     });
 
-    $('.js-hide-modal1').on('click', function() {
+    function gsOpenQuickView($modal) {
+        document.documentElement.classList.add('gs-modal-open');
+        $modal.addClass('show-modal1').attr({ role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Quick view' });
+        $modal.find('.how-pos3').attr('aria-label', 'Close quick view');
+        // Each open starts at the top of the sheet
+        $modal.find('.how-pos3-parent > .row').scrollTop(0);
+        setTimeout(function() { $modal.find('.how-pos3').trigger('focus'); }, 60);
+    }
+
+    function gsCloseQuickView() {
         $('.js-modal1').removeClass('show-modal1');
+        document.documentElement.classList.remove('gs-modal-open');
+    }
+
+    $('.js-hide-modal1').on('click', gsCloseQuickView);
+    $(document).on('keydown.gsquickview', function(e) {
+        if (e.key === 'Escape' && $('.js-modal1').hasClass('show-modal1')) gsCloseQuickView();
     });
 
     /*==================================================================
@@ -5141,27 +5165,27 @@ $(document).ready(function() {
 
 // Master Store Catalog for instant global search across all pages
 var GANESH_STORE_CATALOG = [
-    { id: '1', sku: 'GS001', name: 'Essential Cotton Crew Tee', price: '$16.64', category: 'Women', tag: '.women', img: 'images/product-01.jpg', url: 'p-Esprit-Ruffle-Shirt.html', colors: ['white','black'], tags: ['fashion'] },
-    { id: '2', sku: 'GS002', name: 'Tailored Poplin Shirt', price: '$35.31', category: 'Women', tag: '.women', img: 'images/product-02.jpg', url: 'p-Herschel-supply.html', colors: ['white','blue'], tags: ['fashion'] },
-    { id: '3', sku: 'GS003', name: 'Gingham Short-Sleeve Shirt', price: '$25.50', category: 'Men', tag: '.men', img: 'images/product-03.jpg', url: 'p-Only-Check-Trouser.html', colors: ['blue','white'], tags: ['fashion'] },
-    { id: '4', sku: 'GS004', name: 'Classic Trench Coat', price: '$75.00', was: '$93.75', category: 'Women', tag: '.women', img: 'images/product-04.jpg', url: 'p-Classic-Trench-Coat.html', colors: ['green','black'], tags: ['fashion','crafts'] },
-    { id: '5', sku: 'GS005', name: 'Washed Denim Overshirt', price: '$34.75', category: 'Women', tag: '.women', img: 'images/product-05.jpg', url: 'p-Front-Pocket-Jumper.html', colors: ['grey','black'], tags: ['denim','streetstyle'] },
-    { id: '6', sku: 'GS006', name: 'Vintage Inspired Classic', price: '$93.20', was: '$116.50', category: 'Watches', tag: '.watches', img: 'images/product-06.jpg', url: 'p-Vintage-Inspired-Classic.html', colors: ['black'], tags: ['lifestyle'] },
-    { id: '7', sku: 'GS007', name: 'Houndstooth Tailored Blazer', price: '$52.66', category: 'Women', tag: '.women', img: 'images/product-07.jpg', url: 'p-Shirt-in-Stretch-Cotton.html', colors: ['grey','black'], tags: ['crafts','fashion'] },
-    { id: '8', sku: 'GS008', name: 'Cactus Print Tee', price: '$18.96', category: 'Women', tag: '.women', img: 'images/product-08.jpg', url: 'p-Pieces-Metallic-Printed.html', colors: ['white'], tags: ['crafts','fashion'] },
-    { id: '9', sku: 'GS009', name: 'Converse All Star Hi Plimsolls', price: '$75.00', category: 'Shoes', tag: '.shoes', img: 'images/product-09.jpg', url: 'p-Converse-All-Star-Hi-Plimsolls.html', colors: ['black','white'], tags: ['streetstyle'] },
-    { id: '10', sku: 'GS010', name: 'Fitted Crop Tee', price: '$25.85', category: 'Women', tag: '.women', img: 'images/product-10.jpg', url: 'p-Femme-T-Shirt-In-Stripe.html', colors: ['black','white'], tags: ['streetstyle','fashion'] },
-    { id: '11', sku: 'GS011', name: 'Sky Gingham Oxford Shirt', price: '$63.16', was: '$78.95', category: 'Men', tag: '.men', img: 'images/product-11.jpg', url: 'p-Herschel-supply-men.html', colors: ['blue','white'], tags: ['fashion'] },
-    { id: '12', sku: 'GS012', name: 'Full-Grain Leather Belt', price: '$63.15', category: 'Men', tag: '.men', img: 'images/product-12.jpg', url: 'p-Herschel-supply-watch.html', colors: ['brown','black'], tags: ['lifestyle','crafts'] },
-    { id: '13', sku: 'GS013', name: 'Rolled-Sleeve Scoop Tee', price: '$18.49', category: 'Women', tag: '.women', img: 'images/product-13.jpg', url: 'p-T-Shirt-with-Sleeve.html', colors: ['white','grey'], tags: ['fashion'] },
-    { id: '14', sku: 'GS014', name: 'Rose Embroidered Crop Top', price: '$54.79', was: '$68.49', category: 'Women', tag: '.women', img: 'images/product-14.jpg', url: 'p-Pretty-Little-Thing.html', colors: ['black'], tags: ['crafts','streetstyle'] },
-    { id: '15', sku: 'GS015', name: 'Mini Silver Mesh Watch', price: '$86.85', category: 'Watches', tag: '.watches', img: 'images/product-15.jpg', url: 'p-Mini-Silver-Mesh-Watch.html', colors: ['black','grey'], tags: ['lifestyle'] },
-    { id: '16', sku: 'GS016', name: 'Drapey Scoop-Neck Tee', price: '$29.64', category: 'Women', tag: '.women', img: 'images/product-16.jpg', url: 'p-Square-Neck-Back.html', colors: ['grey','black'], tags: ['fashion'] },
-    { id: '17', sku: 'GS017', name: 'Roll-Top Canvas Backpack', price: '$68.00', isNew: true, category: 'Bags', tag: '.bag', img: 'images/product-68.jpg', url: 'p-Roll-Top-Canvas-Backpack.html', colors: ['grey','black'], tags: ['lifestyle','streetstyle'] },
-    { id: '18', sku: 'GS018', name: 'Olive City Backpack', price: '$54.50', isNew: true, category: 'Bags', tag: '.bag', img: 'images/product-69.jpg', url: 'p-Olive-City-Backpack.html', colors: ['green','black'], tags: ['lifestyle'] },
-    { id: '19', sku: 'GS019', name: 'Leather Platform Ankle Boots', price: '$89.00', isNew: true, category: 'Shoes', tag: '.shoes', img: 'images/product-70.jpg', url: 'p-Leather-Platform-Ankle-Boots.html', colors: ['black'], tags: ['streetstyle'] },
-    { id: '20', sku: 'GS020', name: 'Windowpane Wool Blazer', price: '$98.00', isNew: true, category: 'Men', tag: '.men', img: 'images/product-71.jpg', url: 'p-Windowpane-Wool-Blazer.html', colors: ['grey','black'], tags: ['crafts','fashion'] },
-    { id: '21', sku: 'GS021', name: 'Sherpa-Lined Denim Jacket', price: '$84.00', isNew: true, category: 'Men', tag: '.men', img: 'images/product-72.jpg', url: 'p-Sherpa-Lined-Denim-Jacket.html', colors: ['blue'], tags: ['denim','streetstyle'] }
+    { id: '1', sku: 'GS001', name: 'Essential Cotton Crew Tee', price: '$16.64', category: 'Women', tag: '.women', img: 'images/product-01.jpg', url: 'p-Esprit-Ruffle-Shirt.html', colors: ['white','black'], tags: ['fashion'], short: "An everyday essential in soft combed-cotton jersey with a relaxed fit and a clean crew neckline." },
+    { id: '2', sku: 'GS002', name: 'Tailored Poplin Shirt', price: '$35.31', category: 'Women', tag: '.women', img: 'images/product-02.jpg', url: 'p-Herschel-supply.html', colors: ['white','blue'], tags: ['fashion'], short: "A crisp tailored shirt in stretch cotton poplin with a sharp point collar and three-quarter sleeves." },
+    { id: '3', sku: 'GS003', name: 'Gingham Short-Sleeve Shirt', price: '$25.50', category: 'Men', tag: '.men', img: 'images/product-03.jpg', url: 'p-Only-Check-Trouser.html', colors: ['blue','white'], tags: ['fashion'], short: "Lightweight cotton in a fresh blue gingham check, cut for an easy modern fit." },
+    { id: '4', sku: 'GS004', name: 'Classic Trench Coat', price: '$75.00', was: '$93.75', category: 'Women', tag: '.women', img: 'images/product-04.jpg', url: 'p-Classic-Trench-Coat.html', colors: ['green','black'], tags: ['fashion','crafts'], short: "A belted trench in water-resistant cotton twill, finished with a plush faux-fur collar." },
+    { id: '5', sku: 'GS005', name: 'Washed Denim Overshirt', price: '$34.75', category: 'Women', tag: '.women', img: 'images/product-05.jpg', url: 'p-Front-Pocket-Jumper.html', colors: ['grey','black'], tags: ['denim','streetstyle'], short: "A washed denim overshirt with twin chest pockets and a relaxed, oversized fit." },
+    { id: '6', sku: 'GS006', name: 'Vintage Inspired Classic', price: '$93.20', was: '$116.50', category: 'Watches', tag: '.watches', img: 'images/product-06.jpg', url: 'p-Vintage-Inspired-Classic.html', colors: ['black'], tags: ['lifestyle'], short: "A matte-black minimalist watch with rose-gold hands and a smooth leather strap." },
+    { id: '7', sku: 'GS007', name: 'Houndstooth Tailored Blazer', price: '$52.66', category: 'Women', tag: '.women', img: 'images/product-07.jpg', url: 'p-Shirt-in-Stretch-Cotton.html', colors: ['grey','black'], tags: ['crafts','fashion'], short: "Sharp single-button tailoring in a soft houndstooth weave with flap pockets." },
+    { id: '8', sku: 'GS008', name: 'Cactus Print Tee', price: '$18.96', category: 'Women', tag: '.women', img: 'images/product-08.jpg', url: 'p-Pieces-Metallic-Printed.html', colors: ['white'], tags: ['crafts','fashion'], short: "A soft white cotton tee with a playful hand-drawn cactus print." },
+    { id: '9', sku: 'GS009', name: 'Converse All Star Hi Plimsolls', price: '$75.00', category: 'Shoes', tag: '.shoes', img: 'images/product-09.jpg', url: 'p-Converse-All-Star-Hi-Plimsolls.html', colors: ['black','white'], tags: ['streetstyle'], short: "The iconic canvas high-top with a vulcanised rubber sole and contrast toe cap." },
+    { id: '10', sku: 'GS010', name: 'Fitted Crop Tee', price: '$25.85', category: 'Women', tag: '.women', img: 'images/product-10.jpg', url: 'p-Femme-T-Shirt-In-Stripe.html', colors: ['black','white'], tags: ['streetstyle','fashion'], short: "A fitted cropped tee in stretch cotton with neat cap sleeves." },
+    { id: '11', sku: 'GS011', name: 'Sky Gingham Oxford Shirt', price: '$63.16', was: '$78.95', category: 'Men', tag: '.men', img: 'images/product-11.jpg', url: 'p-Herschel-supply-men.html', colors: ['blue','white'], tags: ['fashion'], short: "A slim long-sleeve shirt in a soft sky-blue gingham check." },
+    { id: '12', sku: 'GS012', name: 'Full-Grain Leather Belt', price: '$63.15', category: 'Men', tag: '.men', img: 'images/product-12.jpg', url: 'p-Herschel-supply-watch.html', colors: ['brown','black'], tags: ['lifestyle','crafts'], short: "Rich brown full-grain leather with a brushed silver-tone buckle." },
+    { id: '13', sku: 'GS013', name: 'Rolled-Sleeve Scoop Tee', price: '$18.49', category: 'Women', tag: '.women', img: 'images/product-13.jpg', url: 'p-T-Shirt-with-Sleeve.html', colors: ['white','grey'], tags: ['fashion'], short: "A relaxed scoop-neck tee with rolled sleeves in soft cotton jersey." },
+    { id: '14', sku: 'GS014', name: 'Rose Embroidered Crop Top', price: '$54.79', was: '$68.49', category: 'Women', tag: '.women', img: 'images/product-14.jpg', url: 'p-Pretty-Little-Thing.html', colors: ['black'], tags: ['crafts','streetstyle'], short: "A boxy cropped tee with a cut-out V-neck and an embroidered rose patch." },
+    { id: '15', sku: 'GS015', name: 'Mini Silver Mesh Watch', price: '$86.85', category: 'Watches', tag: '.watches', img: 'images/product-15.jpg', url: 'p-Mini-Silver-Mesh-Watch.html', colors: ['black','grey'], tags: ['lifestyle'], short: "An all-black minimalist watch on an adjustable Milanese mesh strap." },
+    { id: '16', sku: 'GS016', name: 'Drapey Scoop-Neck Tee', price: '$29.64', category: 'Women', tag: '.women', img: 'images/product-16.jpg', url: 'p-Square-Neck-Back.html', colors: ['grey','black'], tags: ['fashion'], short: "A drapey scoop-neck tee in a soft cotton-modal blend, made for easy days." },
+    { id: '17', sku: 'GS017', name: 'Roll-Top Canvas Backpack', price: '$68.00', isNew: true, category: 'Bags', tag: '.bag', img: 'images/product-68.jpg', url: 'p-Roll-Top-Canvas-Backpack.html', colors: ['grey','black'], tags: ['lifestyle','streetstyle'], short: "A roll-top backpack in waxed cotton canvas with leather buckle straps and a padded laptop sleeve." },
+    { id: '18', sku: 'GS018', name: 'Olive City Backpack', price: '$54.50', isNew: true, category: 'Bags', tag: '.bag', img: 'images/product-69.jpg', url: 'p-Olive-City-Backpack.html', colors: ['green','black'], tags: ['lifestyle'], short: "A lightweight everyday backpack in smooth olive neoprene with gold-tone hardware." },
+    { id: '19', sku: 'GS019', name: 'Leather Platform Ankle Boots', price: '$89.00', isNew: true, category: 'Shoes', tag: '.shoes', img: 'images/product-70.jpg', url: 'p-Leather-Platform-Ankle-Boots.html', colors: ['black'], tags: ['streetstyle'], short: "Smooth black leather ankle boots on a chunky platform sole with side zips." },
+    { id: '20', sku: 'GS020', name: 'Windowpane Wool Blazer', price: '$98.00', isNew: true, category: 'Men', tag: '.men', img: 'images/product-71.jpg', url: 'p-Windowpane-Wool-Blazer.html', colors: ['grey','black'], tags: ['crafts','fashion'], short: "A charcoal windowpane-check blazer in a soft wool blend with notch lapels." },
+    { id: '21', sku: 'GS021', name: 'Sherpa-Lined Denim Jacket', price: '$84.00', isNew: true, category: 'Men', tag: '.men', img: 'images/product-72.jpg', url: 'p-Sherpa-Lined-Denim-Jacket.html', colors: ['blue'], tags: ['denim','streetstyle'], short: "A classic trucker jacket in mid-wash denim, fully lined with warm sherpa fleece." }
 ];
 
 // Feature 1: Smart Live Search Overlay Engine
