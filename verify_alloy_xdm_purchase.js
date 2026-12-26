@@ -81,7 +81,7 @@ const mockTransaction = {
         {
             id: 'GS001',
             SKU: 'PROD-01',
-            name: 'Esprit Ruffle Shirt',
+            name: 'Essential Cotton Crew Tee',
             price: '$58.79',
             quantity: 1,
             size: 'Size M',

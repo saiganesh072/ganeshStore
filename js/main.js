@@ -30,14 +30,14 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
     if (!document.querySelector('link[data-gs-experience]')) {
         var link = document.createElement('link');
         link.rel = 'stylesheet';
-        link.href = base + 'css/experience.css?' + ver + '&x=3';
+        link.href = base + 'css/experience.css?' + ver + '&x=4';
         link.setAttribute('data-gs-experience', '');
         document.head.appendChild(link);
     }
     if (!document.querySelector('script[data-gs-experience]')) {
         var load = function () {
             var s = document.createElement('script');
-            s.src = base + 'js/experience.js?' + ver + '&x=3';
+            s.src = base + 'js/experience.js?' + ver + '&x=4';
             s.setAttribute('data-gs-experience', '');
             document.body.appendChild(s);
         };
@@ -519,7 +519,7 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
             slideHtml += 
                 '<div class="item-slick3" data-thumb="' + currentImg + '">' +
                 '  <div class="wrap-pic-w pos-relative">' +
-                '    <img src="' + currentImg + '" alt="IMG-PRODUCT" />' +
+                '    <img src="' + currentImg + '" alt="' + String(name).replace(/"/g, '&quot;') + (i ? ' – view ' + (i + 1) : '') + '" />' +
                 '    <a class="flex-c-m size-108 how-pos1 bor0 fs-16 cl10 bg0 hov-btn3 trans-04" href="' + currentImg + '">' +
                 '      <i class="fa fa-expand"></i>' +
                 '    </a>' +
@@ -719,6 +719,15 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
 
         if (wishlist.length === 0) {
             $contentArea.addClass('dis-none');
+            if (!$emptyState.find('.gs-empty').length) {
+                $emptyState.html(gsEmptyStateHtml({
+                    icon: 'zmdi-favorite-outline',
+                    title: 'Save what you love',
+                    text: 'Tap the heart on any product to keep it here for later.',
+                    cta: { href: 'product.html', label: 'Explore the shop' },
+                    picksTitle: 'Worth a heart'
+                }));
+            }
             $emptyState.removeClass('dis-none');
             return;
         }
@@ -903,57 +912,16 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
         var $input = $('.panel-search input[name="search-product"]');
         var $topeContainer = $('.isotope-grid');
         
-        // Map dynamic metadata color & tag classes to isotope items
+        // Colour & tag filter classes come from the catalog (matched by the card's product link)
+        var catalogByUrl = {};
+        (typeof GANESH_STORE_CATALOG !== 'undefined' ? GANESH_STORE_CATALOG : []).forEach(function(p) { catalogByUrl[p.url] = p; });
         $('.isotope-item').each(function() {
             var $item = $(this);
-            var name = $item.find('.js-name-b2').text().toLowerCase();
-            
-            // Dynamic mappings for colors
-            if (name.indexOf('ruffle') > -1 || name.indexOf('mesh') > -1 || name.indexOf('cotton') > -1) {
-                $item.addClass('color-white');
-            }
-            if (name.indexOf('trench') > -1 || name.indexOf('check') > -1 || name.indexOf('converse') > -1) {
-                $item.addClass('color-grey');
-            }
-            if (name.indexOf('shirt') > -1 || name.indexOf('trouser') > -1 || name.indexOf('pocket') > -1) {
-                $item.addClass('color-blue');
-            }
-            if (name.indexOf('herschel') > -1 || name.indexOf('pretty') > -1 || name.indexOf('square') > -1) {
-                $item.addClass('color-black');
-            }
-            if (name.indexOf('watch') > -1 || name.indexOf('jacket') > -1) {
-                $item.addClass('color-green');
-            }
-            if (name.indexOf('converse') > -1 || name.indexOf('metallic') > -1 || name.indexOf('stripe') > -1) {
-                $item.addClass('color-red');
-            }
-            
-            // Fallback color
-            if (!$item.hasClass('color-black') && !$item.hasClass('color-blue') && !$item.hasClass('color-grey') && !$item.hasClass('color-green') && !$item.hasClass('color-red') && !$item.hasClass('color-white')) {
-                $item.addClass('color-black');
-            }
-            
-            // Dynamic mappings for tags
-            if (name.indexOf('shirt') > -1 || name.indexOf('t-shirt') > -1 || name.indexOf('ruffle') > -1) {
-                $item.addClass('tag-fashion');
-            }
-            if (name.indexOf('herschel') > -1 || name.indexOf('watch') > -1 || name.indexOf('silver') > -1) {
-                $item.addClass('tag-lifestyle');
-            }
-            if (name.indexOf('trouser') > -1 || name.indexOf('denim') > -1 || name.indexOf('coat') > -1) {
-                $item.addClass('tag-denim');
-            }
-            if (name.indexOf('converse') > -1 || name.indexOf('pocket') > -1 || name.indexOf('stripe') > -1) {
-                $item.addClass('tag-streetstyle');
-            }
-            if (name.indexOf('metallic') > -1 || name.indexOf('pretty') > -1 || name.indexOf('classic') > -1) {
-                $item.addClass('tag-crafts');
-            }
-            
-            // Fallback tag
-            if (!$item.hasClass('tag-fashion') && !$item.hasClass('tag-lifestyle') && !$item.hasClass('tag-denim') && !$item.hasClass('tag-streetstyle') && !$item.hasClass('tag-crafts')) {
-                $item.addClass('tag-fashion');
-            }
+            var href = ($item.find('.js-name-b2').attr('href') || '').split('?')[0];
+            var product = catalogByUrl[href];
+            if (!product) return;
+            (product.colors || []).forEach(function(c) { $item.addClass('color-' + c); });
+            (product.tags || []).forEach(function(t) { $item.addClass('tag-' + t); });
         });
 
         // Combined filtering executor
@@ -2165,7 +2133,7 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
 
             // 1. Get product details from PDP container or modal
             var $pdpContainer = $btn.closest('.sec-product-detail, .js-modal1, .row');
-            var nameProduct = $pdpContainer.find('.js-name-detail').first().text().trim() || 'Esprit Ruffle Shirt';
+            var nameProduct = $pdpContainer.find('.js-name-detail').first().text().trim() || 'Essential Cotton Crew Tee';
             var priceText = $pdpContainer.find('.mtext-106').first().text().trim() || '$58.79';
             var qtyVal = parseInt($pdpContainer.find('.num-product').val() || 1, 10);
             var imgUrl = $pdpContainer.find('.item-slick3 img, .wrap-pic-w img').first().attr('src') || 'images/product-01.jpg';
@@ -2390,7 +2358,13 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
         $cartWrap.empty();
         
         if (cart.length === 0) {
-            $cartWrap.append('<li class="flex-col-c-m p-t-40 p-b-40 w-full text-center" style="list-style-type: none;"><i class="zmdi zmdi-shopping-cart-off m-b-15" style="font-size: 40px; color: #ccc;"></i><span class="stext-115 cl6">Your cart is empty</span></li>');
+            $cartWrap.append($('<li class="w-full" style="list-style-type: none;"></li>').html(gsEmptyStateHtml({
+                compact: true,
+                icon: 'zmdi-shopping-cart',
+                title: 'Your bag is empty',
+                text: 'Add something you love and it will show up here.',
+                cta: { href: 'product.html', label: 'Start shopping' }
+            })));
             $cartTotal.text('Total: $0.00');
             return;
         }
@@ -2478,6 +2452,14 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
 
         if (cart.length === 0) {
             $form.addClass('dis-none');
+            if (!$emptyState.find('.gs-empty').length) {
+                $emptyState.html(gsEmptyStateHtml({
+                    icon: 'zmdi-shopping-cart',
+                    title: 'Your bag is empty',
+                    text: 'Nothing here yet. Explore new arrivals and this week\'s sale picks.',
+                    cta: { href: 'product.html', label: 'Start shopping' }
+                }));
+            }
             $emptyState.removeClass('dis-none');
             return;
         }
@@ -3772,7 +3754,7 @@ if (SUPABASE_URL && SUPABASE_ANON_KEY) {
                     id: 'GS001',
                     sku: 'GS-PESPRITR',
                     SKU: 'GS-PESPRITR',
-                    name: 'Esprit Ruffle Shirt',
+                    name: 'Essential Cotton Crew Tee',
                     price: '$58.79',
                     priceValue: 58.79,
                     quantity: 1,
@@ -4709,10 +4691,11 @@ function initStickyPDPBar() {
     var barHtml = '<div class="sticky-pdp-bar" id="sticky-pdp-bar" role="region" aria-label="Quick purchase">' +
         '<div class="sticky-pdp-left">' +
         '  <img src="' + pImg + '" class="sticky-pdp-thumb" alt="">' +
-        '  <div class="sticky-pdp-meta">' +
-        '    <div class="sticky-pdp-title">' + pName + '</div>' +
-        '    <div class="sticky-pdp-price">' + pPrice + '</div>' +
-        '  </div>' +
+        '  <button type="button" class="sticky-pdp-meta js-sticky-options" aria-label="Review size and colour">' +
+        '    <span class="sticky-pdp-title">' + pName + '</span>' +
+        '    <span class="sticky-pdp-price">' + pPrice + '</span>' +
+        '    <span class="sticky-pdp-choice" aria-live="polite"></span>' +
+        '  </button>' +
         '</div>' +
         '<div class="sticky-pdp-right">' +
         '  <button type="button" class="sticky-pdp-btn sticky-pdp-btn--ghost js-sticky-buy-now">Buy Now</button>' +
@@ -4723,6 +4706,47 @@ function initStickyPDPBar() {
     $('body').append(barHtml);
 
     var $bar = $('#sticky-pdp-bar');
+    var $selects = $('.sec-product-detail select.js-select2');
+    var isChosen = function(sel) { return sel.value && sel.value !== 'Choose an option'; };
+    var optionLabel = function(sel) {
+        var row = $(sel).closest('.premium-option-row, .flex-w');
+        var text = (row.find('.premium-option-label').clone().children().remove().end().text() || row.find('.size-203').text() || '').trim();
+        return text ? text.charAt(0).toUpperCase() + text.slice(1).toLowerCase() : 'option';
+    };
+
+    // "M ? Grey" once chosen, otherwise a prompt for the first missing option
+    var updateChoice = function() {
+        var missing = $selects.filter(function() { return !isChosen(this); }).first();
+        var chosen = $selects.filter(function() { return isChosen(this); }).map(function() {
+            return $(this).find('option:selected').text().replace(/^size\s*/i, '').trim();
+        }).get();
+        $bar.find('.sticky-pdp-choice')
+            .toggleClass('is-missing', !!missing.length)
+            .text(missing.length ? 'Choose a ' + optionLabel(missing[0]).toLowerCase() : chosen.join(' \u00b7 '));
+    };
+    $selects.on('change.gssticky', updateChoice);
+    updateChoice();
+
+    // Bring the first unanswered option into view and highlight it
+    var revealMissingOption = function() {
+        var missing = $selects.filter(function() { return !isChosen(this); }).first();
+        if (!missing.length) return false;
+        var $row = missing.closest('.premium-option-row');
+        if (!$row.length) $row = missing.closest('.flex-w');
+        var $target = $row.find('.premium-swatch-container').first();
+        $row[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+        $row.removeClass('gs-option-attention');
+        void $row[0].offsetWidth;
+        $row.addClass('gs-option-attention');
+        $target.addClass('premium-swatch-error');
+        setTimeout(function() {
+            $row.removeClass('gs-option-attention');
+            $target.removeClass('premium-swatch-error');
+            var first = $target.find('.size-pill-item, .color-swatch-item').first()[0];
+            if (first) first.focus({ preventScroll: true });
+        }, 900);
+        return true;
+    };
 
     // Also handle jumps from below to above the viewport, which an intersection-only observer misses.
     var pendingBarUpdate = false;
@@ -4737,20 +4761,25 @@ function initStickyPDPBar() {
     });
     updateBar();
 
+    $(document).off('click', '.js-sticky-options').on('click', '.js-sticky-options', function() {
+        if (!revealMissingOption()) {
+            $('.sec-product-detail .premium-option-row, .sec-product-detail .p-t-33').first()[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    });
+
     $(document).off('click', '.js-sticky-add-cart').on('click', '.js-sticky-add-cart', function() {
         var $mainBtn = $addCartBtn;
         if ($mainBtn.hasClass('is-in-bag')) {
             window.location.href = 'shoping-cart.html';
             return;
         }
+        if (revealMissingOption()) return;
         $mainBtn.trigger('click');
     });
 
     $(document).off('click', '.js-sticky-buy-now').on('click', '.js-sticky-buy-now', function() {
-        $addCartBtn.trigger('click');
-        setTimeout(function() {
-            window.location.href = 'checkout.html';
-        }, 400);
+        if (revealMissingOption()) return;
+        gsAddThenCheckout($addCartBtn);
     });
 }
 
@@ -4803,15 +4832,30 @@ function initBuyNowButton() {
         if ($parentPDP.length) {
             var $addCartBtn = $parentPDP.find('.js-addcart-detail');
             if ($addCartBtn.length) {
-                $addCartBtn.trigger('click');
-                setTimeout(function() {
-                    window.location.href = 'checkout.html';
-                }, 400);
+                gsAddThenCheckout($addCartBtn);
                 return;
             }
         }
         window.location.href = 'checkout.html';
     });
+}
+
+// Adds the PDP item (if needed) and goes to checkout only once it is really in the bag.
+// The validated add-to-cart saves after a short spinner, so poll briefly instead of guessing a delay.
+function gsAddThenCheckout($addCartBtn) {
+    var before = localStorage.getItem('cartItems');
+    if (!$addCartBtn.hasClass('is-in-bag')) $addCartBtn.trigger('click');
+    var waited = 0;
+    (function check() {
+        if ($addCartBtn.hasClass('is-in-bag') || localStorage.getItem('cartItems') !== before) {
+            window.location.href = 'checkout.html';
+            return;
+        }
+        // A missing size/colour is highlighted on the page; stay so the shopper can pick it
+        if ($('.premium-swatch-error').length || waited >= 2500) return;
+        waited += 150;
+        setTimeout(check, 150);
+    })();
 }
 
 // Feature 4: Size Guide Modal & Converter
@@ -4909,7 +4953,7 @@ function renderRecentlyViewedRibbon() {
         itemsHtml += '<div class="item-slick2 p-l-15 p-r-15 p-t-15 p-b-15">' +
             '<div class="block2">' +
             '  <div class="block2-pic hov-img0">' +
-            '    <a href="' + item.url + '"><img src="' + item.img + '" alt="IMG-PRODUCT"></a>' +
+            '    <a href="' + item.url + '"><img src="' + item.img + '" alt="' + String(item.name).replace(/"/g, '&quot;') + '" loading="lazy"></a>' +
             '    <a href="#" class="block2-btn flex-c-m stext-103 cl2 size-102 bg0 bor2 hov-btn1 p-lr-15 trans-04 js-show-modal1">Quick View</a>' +
             '  </div>' +
             '  <div class="block2-txt flex-w flex-t p-t-14">' +
@@ -4918,9 +4962,9 @@ function renderRecentlyViewedRibbon() {
             '      <span class="stext-105 cl3">' + item.price + '</span>' +
             '    </div>' +
             '    <div class="block2-txt-child2 flex-r p-t-3">' +
-            '      <a href="#" class="btn-addwish-b2 dis-block pos-relative js-addwish-b2">' +
-            '        <img class="icon-heart1 dis-block trans-04" src="images/icons/icon-heart-01.png" alt="ICON">' +
-            '        <img class="icon-heart2 dis-block trans-04 ab-t-l" src="images/icons/icon-heart-02.png" alt="ICON">' +
+            '      <a href="#" class="btn-addwish-b2 dis-block pos-relative js-addwish-b2" aria-label="Add ' + String(item.name).replace(/"/g, '&quot;') + ' to wishlist">' +
+            '        <img class="icon-heart1 dis-block trans-04" src="images/icons/icon-heart-01.png" alt="">' +
+            '        <img class="icon-heart2 dis-block trans-04 ab-t-l" src="images/icons/icon-heart-02.png" alt="">' +
             '      </a>' +
             '    </div>' +
             '  </div>' +
@@ -4943,33 +4987,11 @@ function renderRecentlyViewedRibbon() {
     gsBindScrollerArrows($container.find('.wrap-slick2'));
 }
 
-// Feature 6 & 7: Stock Scarcity Badges & Delivery Calculator
+// Feature 7: Delivery Estimate (made-up stock and viewer counts are intentionally not shown)
 
 function initPDPExtras() {
     var $priceContainer = $('.mtext-106').first();
     if (!$priceContainer.length) return;
-
-    var pName = $('.js-name-detail').text().trim() || 'Product';
-    
-    // Deterministic hash based on product name length and character codes
-    var hash = 0;
-    for (var i = 0; i < pName.length; i++) {
-        hash = pName.charCodeAt(i) + ((hash << 5) - hash);
-    }
-    hash = Math.abs(hash);
-    
-    // Show scarcity badges for ~35% of products based on hash
-    if (hash % 3 === 0) {
-        if (!$('.stock-scarcity-badge').length) {
-            var scarcityHtml = '<div>' +
-                '<span class="stock-scarcity-badge">⚡ Only ' + ((hash % 4) + 2) + ' left in stock - order soon</span>' +
-                '<span class="popularity-badge">🔥 ' + ((hash % 20) + 12) + ' viewed in last hour</span>' +
-                '</div>';
-            // Keep the sale "was" price and save chip attached to the price
-            var $priceAnchor = $priceContainer.nextAll('.gs-save-chip').first();
-            ($priceAnchor.length ? $priceAnchor : $priceContainer).after(scarcityHtml);
-        }
-    }
 
     if (!$('.delivery-estimate-box').length) {
         var today = new Date();
@@ -5037,9 +5059,9 @@ function initDynamicRelatedProducts() {
             '      ' + item.price +
             '    </div>' +
             '    <div class="block2-txt-child2 flex-r p-t-3">' +
-            '      <a href="#" class="btn-addwish-b2 dis-block pos-relative js-addwish-b2">' +
-            '        <img class="icon-heart1 dis-block trans-04" src="images/icons/icon-heart-01.png" alt="ICON">' +
-            '        <img class="icon-heart2 dis-block trans-04 ab-t-l" src="images/icons/icon-heart-02.png" alt="ICON">' +
+            '      <a href="#" class="btn-addwish-b2 dis-block pos-relative js-addwish-b2" aria-label="Add ' + String(item.name).replace(/"/g, '&quot;') + ' to wishlist">' +
+            '        <img class="icon-heart1 dis-block trans-04" src="images/icons/icon-heart-01.png" alt="">' +
+            '        <img class="icon-heart2 dis-block trans-04 ab-t-l" src="images/icons/icon-heart-02.png" alt="">' +
             '      </a>' +
             '    </div>' +
             '  </div>' +
@@ -5119,28 +5141,61 @@ $(document).ready(function() {
 
 // Master Store Catalog for instant global search across all pages
 var GANESH_STORE_CATALOG = [
-    { id: '1', sku: 'GS001', name: 'Esprit Ruffle Shirt', price: '$16.64', category: 'Women', tag: '.women', img: 'images/product-01.jpg', url: 'p-Esprit-Ruffle-Shirt.html' },
-    { id: '2', sku: 'GS002', name: 'Herschel supply', price: '$35.31', category: 'Women', tag: '.women', img: 'images/product-02.jpg', url: 'p-Herschel-supply.html' },
-    { id: '3', sku: 'GS003', name: 'Only Check Trouser', price: '$25.50', category: 'Men', tag: '.men', img: 'images/product-03.jpg', url: 'p-Only-Check-Trouser.html' },
-    { id: '4', sku: 'GS004', name: 'Classic Trench Coat', price: '$75.00', was: '$93.75', category: 'Women', tag: '.women', img: 'images/product-04.jpg', url: 'p-Classic-Trench-Coat.html' },
-    { id: '5', sku: 'GS005', name: 'Front Pocket Jumper', price: '$34.75', category: 'Women', tag: '.women', img: 'images/product-05.jpg', url: 'p-Front-Pocket-Jumper.html' },
-    { id: '6', sku: 'GS006', name: 'Vintage Inspired Classic', price: '$93.20', was: '$116.50', category: 'Watches', tag: '.watches', img: 'images/product-06.jpg', url: 'p-Vintage-Inspired-Classic.html' },
-    { id: '7', sku: 'GS007', name: 'Shirt in Stretch Cotton', price: '$52.66', category: 'Women', tag: '.women', img: 'images/product-07.jpg', url: 'p-Shirt-in-Stretch-Cotton.html' },
-    { id: '8', sku: 'GS008', name: 'Pieces Metallic Printed', price: '$18.96', category: 'Women', tag: '.women', img: 'images/product-08.jpg', url: 'p-Pieces-Metallic-Printed.html' },
-    { id: '9', sku: 'GS009', name: 'Converse All Star Hi Plimsolls', price: '$75.00', category: 'Shoes', tag: '.shoes', img: 'images/product-09.jpg', url: 'p-Converse-All-Star-Hi-Plimsolls.html' },
-    { id: '10', sku: 'GS010', name: 'Femme T-Shirt In Stripe', price: '$25.85', category: 'Women', tag: '.women', img: 'images/product-10.jpg', url: 'p-Femme-T-Shirt-In-Stripe.html' },
-    { id: '11', sku: 'GS011', name: 'Herschel supply men', price: '$63.16', was: '$78.95', category: 'Men', tag: '.men', img: 'images/product-11.jpg', url: 'p-Herschel-supply-men.html' },
-    { id: '12', sku: 'GS012', name: 'Herschel supply watch', price: '$63.15', category: 'Watches', tag: '.watches', img: 'images/product-12.jpg', url: 'p-Herschel-supply-watch.html' },
-    { id: '13', sku: 'GS013', name: 'T-Shirt with Sleeve', price: '$18.49', category: 'Women', tag: '.women', img: 'images/product-13.jpg', url: 'p-T-Shirt-with-Sleeve.html' },
-    { id: '14', sku: 'GS014', name: 'Pretty Little Thing', price: '$54.79', was: '$68.49', category: 'Women', tag: '.women', img: 'images/product-14.jpg', url: 'p-Pretty-Little-Thing.html' },
-    { id: '15', sku: 'GS015', name: 'Mini Silver Mesh Watch', price: '$86.85', category: 'Watches', tag: '.watches', img: 'images/product-15.jpg', url: 'p-Mini-Silver-Mesh-Watch.html' },
-    { id: '16', sku: 'GS016', name: 'Square Neck Back', price: '$29.64', category: 'Women', tag: '.women', img: 'images/product-16.jpg', url: 'p-Square-Neck-Back.html' },
-    { id: '17', sku: 'GS017', name: 'Roll-Top Canvas Backpack', price: '$68.00', isNew: true, category: 'Bags', tag: '.bag', img: 'images/product-68.jpg', url: 'p-Roll-Top-Canvas-Backpack.html' },
-    { id: '18', sku: 'GS018', name: 'Olive City Backpack', price: '$54.50', isNew: true, category: 'Bags', tag: '.bag', img: 'images/product-69.jpg', url: 'p-Olive-City-Backpack.html' },
-    { id: '19', sku: 'GS019', name: 'Leather Platform Ankle Boots', price: '$89.00', isNew: true, category: 'Shoes', tag: '.shoes', img: 'images/product-70.jpg', url: 'p-Leather-Platform-Ankle-Boots.html' },
-    { id: '20', sku: 'GS020', name: 'Windowpane Wool Blazer', price: '$98.00', isNew: true, category: 'Men', tag: '.men', img: 'images/product-71.jpg', url: 'p-Windowpane-Wool-Blazer.html' },
-    { id: '21', sku: 'GS021', name: 'Sherpa-Lined Denim Jacket', price: '$84.00', isNew: true, category: 'Men', tag: '.men', img: 'images/product-72.jpg', url: 'p-Sherpa-Lined-Denim-Jacket.html' }
+    { id: '1', sku: 'GS001', name: 'Essential Cotton Crew Tee', price: '$16.64', category: 'Women', tag: '.women', img: 'images/product-01.jpg', url: 'p-Esprit-Ruffle-Shirt.html', colors: ['white','black'], tags: ['fashion'] },
+    { id: '2', sku: 'GS002', name: 'Tailored Poplin Shirt', price: '$35.31', category: 'Women', tag: '.women', img: 'images/product-02.jpg', url: 'p-Herschel-supply.html', colors: ['white','blue'], tags: ['fashion'] },
+    { id: '3', sku: 'GS003', name: 'Gingham Short-Sleeve Shirt', price: '$25.50', category: 'Men', tag: '.men', img: 'images/product-03.jpg', url: 'p-Only-Check-Trouser.html', colors: ['blue','white'], tags: ['fashion'] },
+    { id: '4', sku: 'GS004', name: 'Classic Trench Coat', price: '$75.00', was: '$93.75', category: 'Women', tag: '.women', img: 'images/product-04.jpg', url: 'p-Classic-Trench-Coat.html', colors: ['green','black'], tags: ['fashion','crafts'] },
+    { id: '5', sku: 'GS005', name: 'Washed Denim Overshirt', price: '$34.75', category: 'Women', tag: '.women', img: 'images/product-05.jpg', url: 'p-Front-Pocket-Jumper.html', colors: ['grey','black'], tags: ['denim','streetstyle'] },
+    { id: '6', sku: 'GS006', name: 'Vintage Inspired Classic', price: '$93.20', was: '$116.50', category: 'Watches', tag: '.watches', img: 'images/product-06.jpg', url: 'p-Vintage-Inspired-Classic.html', colors: ['black'], tags: ['lifestyle'] },
+    { id: '7', sku: 'GS007', name: 'Houndstooth Tailored Blazer', price: '$52.66', category: 'Women', tag: '.women', img: 'images/product-07.jpg', url: 'p-Shirt-in-Stretch-Cotton.html', colors: ['grey','black'], tags: ['crafts','fashion'] },
+    { id: '8', sku: 'GS008', name: 'Cactus Print Tee', price: '$18.96', category: 'Women', tag: '.women', img: 'images/product-08.jpg', url: 'p-Pieces-Metallic-Printed.html', colors: ['white'], tags: ['crafts','fashion'] },
+    { id: '9', sku: 'GS009', name: 'Converse All Star Hi Plimsolls', price: '$75.00', category: 'Shoes', tag: '.shoes', img: 'images/product-09.jpg', url: 'p-Converse-All-Star-Hi-Plimsolls.html', colors: ['black','white'], tags: ['streetstyle'] },
+    { id: '10', sku: 'GS010', name: 'Fitted Crop Tee', price: '$25.85', category: 'Women', tag: '.women', img: 'images/product-10.jpg', url: 'p-Femme-T-Shirt-In-Stripe.html', colors: ['black','white'], tags: ['streetstyle','fashion'] },
+    { id: '11', sku: 'GS011', name: 'Sky Gingham Oxford Shirt', price: '$63.16', was: '$78.95', category: 'Men', tag: '.men', img: 'images/product-11.jpg', url: 'p-Herschel-supply-men.html', colors: ['blue','white'], tags: ['fashion'] },
+    { id: '12', sku: 'GS012', name: 'Full-Grain Leather Belt', price: '$63.15', category: 'Men', tag: '.men', img: 'images/product-12.jpg', url: 'p-Herschel-supply-watch.html', colors: ['brown','black'], tags: ['lifestyle','crafts'] },
+    { id: '13', sku: 'GS013', name: 'Rolled-Sleeve Scoop Tee', price: '$18.49', category: 'Women', tag: '.women', img: 'images/product-13.jpg', url: 'p-T-Shirt-with-Sleeve.html', colors: ['white','grey'], tags: ['fashion'] },
+    { id: '14', sku: 'GS014', name: 'Rose Embroidered Crop Top', price: '$54.79', was: '$68.49', category: 'Women', tag: '.women', img: 'images/product-14.jpg', url: 'p-Pretty-Little-Thing.html', colors: ['black'], tags: ['crafts','streetstyle'] },
+    { id: '15', sku: 'GS015', name: 'Mini Silver Mesh Watch', price: '$86.85', category: 'Watches', tag: '.watches', img: 'images/product-15.jpg', url: 'p-Mini-Silver-Mesh-Watch.html', colors: ['black','grey'], tags: ['lifestyle'] },
+    { id: '16', sku: 'GS016', name: 'Drapey Scoop-Neck Tee', price: '$29.64', category: 'Women', tag: '.women', img: 'images/product-16.jpg', url: 'p-Square-Neck-Back.html', colors: ['grey','black'], tags: ['fashion'] },
+    { id: '17', sku: 'GS017', name: 'Roll-Top Canvas Backpack', price: '$68.00', isNew: true, category: 'Bags', tag: '.bag', img: 'images/product-68.jpg', url: 'p-Roll-Top-Canvas-Backpack.html', colors: ['grey','black'], tags: ['lifestyle','streetstyle'] },
+    { id: '18', sku: 'GS018', name: 'Olive City Backpack', price: '$54.50', isNew: true, category: 'Bags', tag: '.bag', img: 'images/product-69.jpg', url: 'p-Olive-City-Backpack.html', colors: ['green','black'], tags: ['lifestyle'] },
+    { id: '19', sku: 'GS019', name: 'Leather Platform Ankle Boots', price: '$89.00', isNew: true, category: 'Shoes', tag: '.shoes', img: 'images/product-70.jpg', url: 'p-Leather-Platform-Ankle-Boots.html', colors: ['black'], tags: ['streetstyle'] },
+    { id: '20', sku: 'GS020', name: 'Windowpane Wool Blazer', price: '$98.00', isNew: true, category: 'Men', tag: '.men', img: 'images/product-71.jpg', url: 'p-Windowpane-Wool-Blazer.html', colors: ['grey','black'], tags: ['crafts','fashion'] },
+    { id: '21', sku: 'GS021', name: 'Sherpa-Lined Denim Jacket', price: '$84.00', isNew: true, category: 'Men', tag: '.men', img: 'images/product-72.jpg', url: 'p-Sherpa-Lined-Denim-Jacket.html', colors: ['blue'], tags: ['denim','streetstyle'] }
 ];
+
+// Feature 1: Smart Live Search Overlay Engine
+// Shared empty state: message, CTA, category shortcuts and a few real products to keep shoppers moving
+function gsEmptyStateHtml(opts) {
+    opts = opts || {};
+    var esc = function(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var html = '<div class="gs-empty' + (opts.compact ? ' gs-empty--compact' : '') + '" role="status">' +
+        '<span class="gs-empty-icon" aria-hidden="true"><i class="zmdi ' + esc(opts.icon || 'zmdi-shopping-basket') + '"></i></span>' +
+        '<h3 class="gs-empty-title">' + esc(opts.title) + '</h3>' +
+        (opts.text ? '<p class="gs-empty-text">' + esc(opts.text) + '</p>' : '') +
+        '<a class="gs-empty-cta" href="' + esc((opts.cta && opts.cta.href) || 'product.html') + '">' + esc((opts.cta && opts.cta.label) || 'Start shopping') + ' <i class="zmdi zmdi-arrow-right" aria-hidden="true"></i></a>';
+    if (!opts.compact) {
+        var cats = [['Women', 'women'], ['Men', 'men'], ['Bags', 'bag'], ['Shoes', 'shoes'], ['Watches', 'watches'], ['Sale', 'sale']];
+        html += '<nav class="gs-empty-cats" aria-label="Shop by category">' + cats.map(function(c) {
+            return '<a href="product.html?category=' + c[1] + '">' + c[0] + '</a>';
+        }).join('') + '</nav>';
+    }
+    var picks = (typeof GANESH_STORE_CATALOG !== 'undefined' ? GANESH_STORE_CATALOG : []).filter(function(p) {
+        return (opts.exclude || []).indexOf(p.name) === -1;
+    }).sort(function(a, b) {
+        return (b.isNew ? 2 : b.was ? 1 : 0) - (a.isNew ? 2 : a.was ? 1 : 0);
+    }).slice(0, opts.compact ? 2 : 4);
+    if (picks.length) {
+        html += '<div class="gs-empty-picks"><p class="gs-empty-picks-title">' + esc(opts.picksTitle || 'New in this week') + '</p><div class="gs-empty-grid">' +
+            picks.map(function(p) {
+                return '<a class="gs-empty-item" href="' + esc(p.url) + '">' +
+                    '<span class="gs-empty-thumb"><img src="' + esc(p.img) + '" alt="' + esc(p.name) + '" loading="lazy"></span>' +
+                    '<span class="gs-empty-name">' + esc(p.name) + '</span>' +
+                    '<span class="gs-empty-price">' + esc(p.price) + (p.was ? ' <s>' + esc(p.was) + '</s>' : '') + '</span></a>';
+            }).join('') + '</div></div>';
+    }
+    return html + '</div>';
+}
 
 // Feature 1: Smart Live Search Overlay Engine
 function initSmartLiveSearch() {
@@ -5157,8 +5212,8 @@ function initSmartLiveSearch() {
         '    <div class="luxury-trending-pill" data-search="Watch">Luxury Watches</div>' +
         '    <div class="luxury-trending-pill" data-search="Shirt">Cotton Shirts</div>' +
         '    <div class="luxury-trending-pill" data-search="Shoes">Sneakers & Shoes</div>' +
-        '    <div class="luxury-trending-pill" data-search="Trouser">Check Trousers</div>' +
-        '    <div class="luxury-trending-pill" data-search="Jumper">Front Pocket Jumper</div>' +
+        '    <div class="luxury-trending-pill" data-search="Backpack">Backpacks</div>' +
+        '    <div class="luxury-trending-pill" data-search="Denim">Denim</div>' +
         '  </div>' +
         '  <div class="luxury-search-results-wrap" id="luxurySearchResultsWrap" style="display: none;">' +
         '    <div class="luxury-search-results-header">' +
@@ -5167,12 +5222,7 @@ function initSmartLiveSearch() {
         '    </div>' +
         '    <div class="luxury-search-grid" id="luxurySearchGrid"></div>' +
         '  </div>' +
-        '  <div class="luxury-search-empty" id="luxurySearchEmpty" style="display: none;">' +
-        '    <div class="luxury-search-empty-icon"><i class="zmdi zmdi-search-for"></i></div>' +
-        '    <h4 class="luxury-search-empty-title">No matching products found</h4>' +
-        '    <p class="luxury-search-empty-sub">Try searching with a different keyword or explore our collection.</p>' +
-        '    <a href="product.html" class="flex-c-m stext-101 cl0 size-101 bg1 bor1 hov-btn1 p-lr-15 trans-04 pointer" style="max-width: 200px; margin: 0 auto; border-radius: 25px;">Browse All</a>' +
-        '  </div>' +
+        '  <div class="luxury-search-empty" id="luxurySearchEmpty" style="display: none;"></div>' +
         '</div>';
     
     if (!$('#luxurySearchOverlay').length) {
@@ -5255,7 +5305,14 @@ function initSmartLiveSearch() {
             $resultsWrap.fadeIn(200);
         } else {
             $resultsWrap.hide();
-            $empty.fadeIn(200);
+            $empty.html(gsEmptyStateHtml({
+                icon: 'zmdi-search-for',
+                title: 'No results for \u201c' + query.trim() + '\u201d',
+                text: 'Check the spelling, or try one of the popular searches above.',
+                cta: { href: 'product.html', label: 'Browse all products' },
+                picksTitle: 'You might like'
+            })).fadeIn(200);
+            $trending.show();
         }
 
         // ACDL Standard Telemetry Push

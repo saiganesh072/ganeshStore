@@ -84,7 +84,7 @@ try {
     console.log('--- TEST GROUP 2: JavaScript Luxury Engine & Telemetry ---');
 
     assert(
-        jsContent.includes('var GANESH_STORE_CATALOG = [') && jsContent.includes('Esprit Ruffle Shirt'),
+        jsContent.includes('var GANESH_STORE_CATALOG = [') && jsContent.includes('Essential Cotton Crew Tee'),
         'Master product catalog array is declared with products, images, categories, and URLs.'
     );
 

@@ -33,7 +33,7 @@ async function runTests() {
     await page.setViewport({ width: 1200, height: 800 });
 
     try {
-        console.log('--- Step 1: Navigating to Product Detail Page (Esprit Ruffle Shirt) ---');
+        console.log('--- Step 1: Navigating to Product Detail Page (Essential Cotton Crew Tee) ---');
         await page.goto('http://localhost:8000/p-Esprit-Ruffle-Shirt.html', { waitUntil: 'networkidle2' });
 
         // Clear localStorage before testing to start with a fresh state
@@ -171,8 +171,8 @@ async function runTests() {
 
         console.log(`Cart row details: Name: "${itemName}", Size: "${itemSize}", Color: "${itemColor}", Qty: ${itemQty}, Price: "${itemPrice}", Total: "${itemTotal}"`);
         
-        if (itemName !== 'Esprit Ruffle Shirt') {
-            throw new Error(`Expected item "Esprit Ruffle Shirt" but found: "${itemName}"`);
+        if (itemName !== 'Essential Cotton Crew Tee') {
+            throw new Error(`Expected item "Essential Cotton Crew Tee" but found: "${itemName}"`);
         }
         if (itemQty !== qtyVal) {
             throw new Error(`Expected quantity ${qtyVal} but found: ${itemQty}`);

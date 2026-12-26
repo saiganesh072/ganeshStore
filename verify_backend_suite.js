@@ -91,7 +91,7 @@ test('Seed data is populated for coupons, catalog products, and reviews', () => 
     assert(schemaSql.includes("('SAVE10', 'percentage'"), 'Must seed SAVE10 coupon');
     assert(schemaSql.includes("('GANESH20', 'fixed'"), 'Must seed GANESH20 coupon');
     assert(schemaSql.includes("('FREESHIP', 'free_shipping'"), 'Must seed FREESHIP coupon');
-    assert(schemaSql.includes("'Esprit Ruffle Shirt'"), 'Must seed catalog products');
+    assert(schemaSql.includes("'Essential Cotton Crew Tee'"), 'Must seed catalog products');
     assert(schemaSql.includes("'Sai Ganesh'"), 'Must seed sample verified reviews');
 });
 
@@ -187,7 +187,7 @@ test('Cart Subsystem: Add, Update, Remove, and Storage Synchronization', () => {
 
     BS.cart.addToCart({
         id: 'p1',
-        name: 'Esprit Ruffle Shirt',
+        name: 'Essential Cotton Crew Tee',
         price: '$16.64',
         quantity: 2,
         size: 'M',
@@ -201,7 +201,7 @@ test('Cart Subsystem: Add, Update, Remove, and Storage Synchronization', () => {
     // Add same item (increments quantity)
     BS.cart.addToCart({
         id: 'p1',
-        name: 'Esprit Ruffle Shirt',
+        name: 'Essential Cotton Crew Tee',
         price: '$16.64',
         quantity: 1,
         size: 'M',
@@ -211,7 +211,7 @@ test('Cart Subsystem: Add, Update, Remove, and Storage Synchronization', () => {
     assert.strictEqual(cart[0].quantity, 3);
 
     // Remove item
-    BS.cart.removeFromCart('Esprit Ruffle Shirt', 'M', 'White');
+    BS.cart.removeFromCart('Essential Cotton Crew Tee', 'M', 'White');
     assert.strictEqual(BS.cart.getCart().length, 0);
 });
 
@@ -254,7 +254,7 @@ test('Orders Subsystem: Checkout Creation, User History & Milestone Tracking', a
         shipping_address: '123 Luxury Avenue, New York, NY',
         shipping_method: 'Express Delivery',
         payment_method: 'CARD',
-        items: [{ name: 'Esprit Ruffle Shirt', price: '$16.64', quantity: 2 }],
+        items: [{ name: 'Essential Cotton Crew Tee', price: '$16.64', quantity: 2 }],
         subtotal: 33.28,
         discount: 0,
         shipping_fee: 15.00,
@@ -327,7 +327,7 @@ test('Products Catalog API: ID & Name Lookup', () => {
     assert.strictEqual(catalog.length, 21);
 
     const p1 = BS.products.getProductById('GS001');
-    assert.strictEqual(p1.name, 'Esprit Ruffle Shirt');
+    assert.strictEqual(p1.name, 'Essential Cotton Crew Tee');
 
     const p2 = BS.products.getProductByName('Classic Trench Coat');
     assert.strictEqual(p2.id, 'GS004');
