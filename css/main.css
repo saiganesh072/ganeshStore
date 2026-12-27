@@ -274,7 +274,7 @@ Input, textarea : 14px/1.6 '', Arial, sans-serif;
   background-color: transparent;
   width: 100%;
   height: 84px;
-  top: 40px;
+  top: 0;
   left: 0px;
 
   -webkit-transition: height 0.3s, background-color 0.3s;
@@ -296,6 +296,11 @@ Input, textarea : 14px/1.6 '', Arial, sans-serif;
 
 .header-v4 .wrap-menu-desktop {
   background-color: #fff;
+}
+
+/* Only drop the menu below the shipping bar when the bar is actually on the page (avoids a first-paint offset) */
+.announcement-bar ~ .container-menu-desktop .wrap-menu-desktop {
+  top: 40px;
 }
 
 /*---------------------------------------------*/
