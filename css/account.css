@@ -757,7 +757,7 @@
   position: relative;
   overflow: hidden;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 330px);
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
   align-items: center;
   gap: 28px;
   padding: 30px 32px;
@@ -853,54 +853,303 @@
 .gs-copy-btn:active { transform: scale(0.9); }
 .gs-copy-btn.is-copied { background: var(--a-accent); color: #fff; }
 
-/* Membership card */
-.gs-tier-card {
+/* Membership card: tier-specific metal finishes */
+.gs-tier-wrap {
   position: relative;
-  overflow: hidden;
-  padding: 20px 22px;
-  border-radius: 22px;
-  background:
-    radial-gradient(120% 90% at 100% 0%, rgba(94, 234, 212, 0.22), transparent 55%),
-    linear-gradient(150deg, #1f2937 0%, #0b1220 100%);
-  color: #fff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 18px 36px rgba(11, 18, 32, 0.22);
+  width: 100%;
+  max-width: 360px;
+  justify-self: end;
+  container-type: inline-size;
+  perspective: 1100px;
 }
 
-.gs-tier-card::after {
-  content: "";
+.gs-tier-card {
+  --rx: 0deg;
+  --ry: 0deg;
+  --mx: 50%;
+  --my: 0%;
+  /* Bronze (default) */
+  --t-base:
+    radial-gradient(120% 140% at 0% 0%, rgba(255, 214, 170, 0.35), transparent 45%),
+    linear-gradient(128deg, #2f1b10 0%, #6e4128 22%, #b57a4c 40%, #e2b088 48%, #a8693f 58%, #5a3220 78%, #2a170d 100%);
+  --t-ink: #fbe8d4;
+  --t-muted: rgba(251, 232, 212, 0.66);
+  --t-foil: linear-gradient(100deg, #f6cfa6 0%, #fff4e6 30%, #d8955f 52%, #ffe3c6 72%, #c98a57 100%);
+  --t-lines: rgba(255, 255, 255, 0.05);
+  --t-chip: linear-gradient(135deg, #f6d9a8, #c9924f 45%, #f3cf95 70%, #a8733b);
+  --t-edge: rgba(255, 220, 190, 0.35);
+  --t-glow: rgba(140, 80, 40, 0.45);
+  --t-engrave: 0 1px 0 rgba(0, 0, 0, 0.35);
+  position: relative;
+  aspect-ratio: 1.586 / 1;
+  border-radius: 20px;
+  transform-style: preserve-3d;
+  animation: gsTierReveal 1.1s var(--a-ease) 0.15s both;
+}
+
+.gs-tier-card[data-tier="silver"] {
+  --t-base:
+    radial-gradient(120% 140% at 0% 0%, rgba(255, 255, 255, 0.9), transparent 45%),
+    linear-gradient(128deg, #d9dde3 0%, #f7f8fa 18%, #b9bfc8 38%, #eef0f3 50%, #a3aab4 66%, #e4e7eb 84%, #c3c8d0 100%);
+  --t-ink: #1e2530;
+  --t-muted: rgba(30, 37, 48, 0.6);
+  --t-foil: linear-gradient(100deg, #2a313c 0%, #6b7482 30%, #1b2029 50%, #5b6370 72%, #2a313c 100%);
+  --t-lines: rgba(30, 37, 48, 0.045);
+  --t-chip: linear-gradient(135deg, #f3f4f6, #a7adb7 45%, #e5e7eb 70%, #8b929c);
+  --t-edge: rgba(255, 255, 255, 0.85);
+  --t-glow: rgba(100, 116, 139, 0.4);
+  --t-engrave: 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+.gs-tier-card[data-tier="gold"] {
+  --t-base:
+    radial-gradient(120% 140% at 0% 0%, rgba(255, 249, 220, 0.75), transparent 42%),
+    linear-gradient(128deg, #7a5417 0%, #c09035 16%, #ecd082 32%, #fff3c4 44%, #dcb052 56%, #a8781f 74%, #e2bd63 88%, #8f6418 100%);
+  --t-ink: #3a2705;
+  --t-muted: rgba(58, 39, 5, 0.68);
+  --t-foil: linear-gradient(100deg, #3a2705 0%, #8a5f12 28%, #2d1e03 48%, #7a5410 70%, #3a2705 100%);
+  --t-lines: rgba(80, 50, 0, 0.05);
+  --t-chip: linear-gradient(135deg, #fff1c4, #caa04a 45%, #f7e0a0 70%, #a8802e);
+  --t-edge: rgba(255, 245, 210, 0.8);
+  --t-glow: rgba(176, 126, 32, 0.55);
+  --t-engrave: 0 1px 0 rgba(255, 244, 205, 0.7);
+}
+
+.gs-tier-card[data-tier="platinum"] {
+  --t-base:
+    radial-gradient(120% 140% at 0% 0%, rgba(255, 255, 255, 0.16), transparent 42%),
+    linear-gradient(128deg, #060708 0%, #18191c 22%, #34363b 42%, #4a4c52 48%, #1c1d20 62%, #2a2b2f 80%, #070809 100%);
+  --t-ink: #eef0f4;
+  --t-muted: rgba(238, 240, 244, 0.6);
+  --t-foil: linear-gradient(100deg, #c9ccd3 0%, #ffffff 26%, #9ea3ad 46%, #f4f5f7 66%, #b7bbc4 100%);
+  --t-lines: rgba(255, 255, 255, 0.035);
+  --t-chip: linear-gradient(135deg, #f4f5f7, #9ca1ab 45%, #e7e8eb 70%, #7c818b);
+  --t-edge: rgba(229, 228, 226, 0.4);
+  --t-glow: rgba(30, 27, 75, 0.55);
+  --t-engrave: 0 1px 0 rgba(0, 0, 0, 0.5);
+}
+
+.gs-tier-face {
   position: absolute;
   inset: 0;
-  background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, 0.07) 50%, transparent 60%);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 7% 7.5% 6.5%;
+  border-radius: inherit;
+  background: var(--t-base);
+  color: var(--t-ink);
+  box-shadow:
+    inset 0 0 0 1px var(--t-edge),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 2px 4px rgba(15, 23, 42, 0.08),
+    0 28px 50px -18px var(--t-glow);
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  transition: transform 0.7s var(--a-ease), box-shadow 0.5s ease;
+  will-change: transform;
+}
+
+.gs-tier-card.is-tilting .gs-tier-face { transition: transform 0.12s linear, box-shadow 0.5s ease; }
+
+/* Brushed-metal grain */
+.gs-tier-texture {
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(180deg, var(--t-lines) 0 1px, transparent 1px 2px),
+    linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06) 30%, transparent 55%, rgba(255, 255, 255, 0.05) 80%, transparent);
+  mix-blend-mode: overlay;
   pointer-events: none;
 }
+
+/* Holographic foil (Platinum only) */
+.gs-tier-holo {
+  position: absolute;
+  inset: -40%;
+  opacity: 0;
+  background: conic-gradient(from 180deg at var(--mx) var(--my), #a5b4fc, #f0abfc, #99f6e4, #fde68a, #a5b4fc);
+  filter: blur(26px);
+  mix-blend-mode: color-dodge;
+  pointer-events: none;
+  transition: opacity 0.5s ease;
+}
+
+.gs-tier-card[data-tier="platinum"] .gs-tier-holo { opacity: 0.07; }
+.gs-tier-card[data-tier="platinum"].is-tilting .gs-tier-holo { opacity: 0.24; }
+
+/* Pointer light + one-time sheen sweep */
+.gs-tier-glare {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(circle at var(--mx) var(--my), rgba(255, 255, 255, 0.55), transparent 48%);
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+
+.gs-tier-card.is-tilting .gs-tier-glare { opacity: 1; }
+
+.gs-tier-face::after {
+  content: "";
+  position: absolute;
+  inset: -20% -60%;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.55) 49%, rgba(255, 255, 255, 0.1) 53%, transparent 62%);
+  mix-blend-mode: overlay;
+  transform: translateX(-70%);
+  animation: gsTierSheen 1.6s var(--a-ease) 1s both;
+  pointer-events: none;
+}
+
+.gs-tier-mono {
+  position: absolute;
+  right: 7.5%;
+  top: 29%;
+  width: 20%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  opacity: 0.07;
+  pointer-events: none;
+}
+
+.gs-tier-top,
+.gs-tier-mid,
+.gs-tier-bottom,
+.gs-acct .gs-tier-face .account-tier-badge { position: relative; z-index: 1; }
 
 .gs-tier-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: rgba(255, 255, 255, 0.7);
-  font: 500 11px/1 'Outfit', system-ui, sans-serif;
-  letter-spacing: 0.08em;
+  gap: 10px;
+}
+
+.gs-tier-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 13px/1 'Outfit', system-ui, sans-serif;
+  font-size: clamp(11px, 4cqw, 14px);
+  letter-spacing: 0.02em;
+  text-shadow: var(--t-engrave);
+}
+
+.gs-tier-brand svg { width: 1.35em; height: 1em; fill: currentColor; }
+
+.gs-tier-label {
+  color: var(--t-muted);
+  font: 500 10px/1 'Outfit', system-ui, sans-serif;
+  font-size: clamp(9px, 3cqw, 11px);
+  letter-spacing: 0.22em;
   text-transform: uppercase;
 }
 
-.gs-tier-top i { color: #fcd34d; font-size: 15px; }
-
-.gs-acct .account-tier-badge {
-  display: block;
-  margin: 12px 0 2px;
-  color: #fff;
-  font: 600 22px/1.2 'Outfit', system-ui, sans-serif;
+.gs-tier-mid {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8%;
 }
 
-.gs-tier-points { color: rgba(255, 255, 255, 0.72); font-size: 13px; }
-.gs-tier-points strong { color: #fff; font-family: 'Outfit', system-ui, sans-serif; font-weight: 600; }
+.gs-tier-chip {
+  position: relative;
+  width: 13%;
+  aspect-ratio: 1.3 / 1;
+  border-radius: 5px;
+  background: var(--t-chip);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.gs-tier-chip::before,
+.gs-tier-chip::after {
+  content: "";
+  position: absolute;
+  inset: 28% 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.2);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.2);
+}
+
+.gs-tier-chip::after {
+  inset: 0 34%;
+  border: 0;
+  border-left: 1px solid rgba(0, 0, 0, 0.2);
+  border-right: 1px solid rgba(0, 0, 0, 0.2);
+}
+
+.gs-tier-nfc {
+  width: 7%;
+  fill: none;
+  stroke: var(--t-muted);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.gs-acct .gs-tier-face .account-tier-badge {
+  display: block;
+  margin: auto 0 0;
+  background: var(--t-foil);
+  background-size: 220% 100%;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font: 700 28px/1 'Outfit', system-ui, sans-serif;
+  font-size: clamp(22px, 9.5cqw, 34px);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  filter: drop-shadow(var(--t-engrave));
+  transition: background-position 1.2s var(--a-ease);
+}
+
+.gs-tier-card:hover .account-tier-badge { background-position: 0 0; }
+
+.gs-tier-bottom {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6%;
+}
+
+.gs-tier-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.gs-tier-field--end { align-items: flex-end; text-align: right; }
+
+.gs-tier-cap {
+  color: var(--t-muted);
+  font: 500 9px/1 'Outfit', system-ui, sans-serif;
+  font-size: clamp(8px, 2.7cqw, 10px);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.gs-tier-holder {
+  overflow: hidden;
+  font: 500 13px/1.1 'Outfit', system-ui, sans-serif;
+  font-size: clamp(11px, 4cqw, 14px);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: var(--t-engrave);
+}
+
+.gs-tier-points {
+  font: 600 18px/1 var(--a-mono);
+  font-size: clamp(14px, 5.4cqw, 20px);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  text-shadow: var(--t-engrave);
+}
+
+/* Progress under the card, coloured per tier */
+.gs-tier-progress { margin-top: 16px; padding: 0 4px; }
 
 .gs-tier-bar {
   height: 6px;
-  margin: 16px 0 8px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(15, 23, 42, 0.08);
   overflow: hidden;
 }
 
@@ -909,23 +1158,59 @@
   width: 0;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #5eead4, #a5b4fc);
-  transition: width 1.1s var(--a-ease) 0.3s;
+  background: linear-gradient(90deg, #a8693f, #e2b088);
+  transition: width 1.4s var(--a-ease) 0.5s;
 }
 
-.gs-tier-next { margin: 0; color: rgba(255, 255, 255, 0.7); font-size: 12px; }
+.gs-dash-hero[data-tier="silver"] .gs-tier-bar span { background: linear-gradient(90deg, #64748b, #cbd5e1); }
+.gs-dash-hero[data-tier="gold"] .gs-tier-bar span { background: linear-gradient(90deg, #a8781f, #f2d27a); }
+.gs-dash-hero[data-tier="platinum"] .gs-tier-bar span { background: linear-gradient(90deg, #1f2937, #a5b4fc, #f0abfc); }
+
+.gs-tier-next {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 8px 0 0;
+  color: var(--a-muted);
+  font-size: 12.5px;
+}
+
+.gs-tier-pct { color: var(--a-ink); font-weight: 600; }
+
+/* Tier accent on the avatar ring and points stat */
+.gs-dash-hero[data-tier] .account-avatar { box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--h-ring, #c48b5c), 0 12px 28px rgba(15, 23, 42, 0.18); }
+.gs-dash-hero[data-tier="silver"] { --h-ring: #b9bfc8; }
+.gs-dash-hero[data-tier="gold"] { --h-ring: #d9a93f; }
+.gs-dash-hero[data-tier="platinum"] { --h-ring: #2b2e36; }
+
+@keyframes gsTierReveal {
+  from { opacity: 0; transform: translateY(18px) rotateX(24deg) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes gsTierSheen {
+  to { transform: translateX(70%); }
+}
+
+.gs-who-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
 
 .gs-acct .CLogout {
-  position: absolute;
-  top: 18px;
-  right: 18px;
-  z-index: 1;
-  height: 36px;
+  height: 38px;
   padding: 0 14px;
   color: var(--a-soft);
 }
 
 .gs-acct .CLogout:hover { color: #b42318; border-color: rgba(220, 38, 38, 0.3); }
+
+.gs-dash-hero[data-tier="bronze"] ~ .gs-dash-stats [data-account-tab="rewards"] .gs-stat-icon { background: rgba(168, 105, 63, 0.12); color: #8a5530; }
+.gs-dash-hero[data-tier="silver"] ~ .gs-dash-stats [data-account-tab="rewards"] .gs-stat-icon { background: rgba(100, 116, 139, 0.12); color: #475569; }
+.gs-dash-hero[data-tier="gold"] ~ .gs-dash-stats [data-account-tab="rewards"] .gs-stat-icon { background: linear-gradient(135deg, rgba(242, 210, 122, 0.35), rgba(168, 120, 31, 0.18)); color: #8f6418; }
+.gs-dash-hero[data-tier="platinum"] ~ .gs-dash-stats [data-account-tab="rewards"] .gs-stat-icon { background: linear-gradient(135deg, #1b1d23, #3a3d46); color: #e5e4e2; }
 
 /* Quick stats */
 .gs-dash-stats {
@@ -1559,6 +1844,7 @@
   .gs-acct .auth-card-logo { display: none; }
 
   .gs-dash-hero { grid-template-columns: 1fr; gap: 22px; }
+  .gs-tier-wrap { justify-self: start; max-width: 380px; }
   .gs-rewards-grid { grid-template-columns: 1fr; }
 }
 
@@ -1573,11 +1859,9 @@
   .gs-dash-hero { padding: 22px 18px 18px; border-radius: 26px; }
   .gs-dash-who { gap: 16px; align-items: flex-start; }
   .gs-acct .account-avatar { width: 60px; height: 60px; font-size: 21px; box-shadow: 0 0 0 3px #fff, 0 10px 22px rgba(15, 118, 110, 0.22); }
-  .gs-acct .account-name-title { padding-right: 44px; }
   .gs-acct .account-email-sub { margin-bottom: 12px; }
 
-  .gs-acct .CLogout { top: 16px; right: 14px; width: 38px; padding: 0; }
-  .gs-acct .CLogout span { display: none; }
+  .gs-tier-wrap { max-width: none; }
 
   .gs-dash-stats { gap: 10px; }
   .gs-stat { flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; border-radius: 20px; }

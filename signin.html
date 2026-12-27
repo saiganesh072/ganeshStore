@@ -77,7 +77,7 @@
       async
     ></script>
     <script src="js/backend-service.js"></script>
-    <link rel="stylesheet" type="text/css" href="css/account.css?v=1" />
+    <link rel="stylesheet" type="text/css" href="css/account.css?v=2" />
     <style>
       input::-webkit-outer-spin-button,
       input::-webkit-inner-spin-button {
@@ -378,38 +378,65 @@
         <div id="auth-loggedin-view" style="display: none;">
           <div class="Logoutmain">
             <div class="gs-dash">
-              <section class="gs-dash-hero gs-glass" aria-labelledby="gsAccountName">
-                <button type="button" class="CLogout gs-btn-ghost" aria-label="Sign out">
-                  <i class="zmdi zmdi-power"></i><span>Sign out</span>
-                </button>
-
+              <section class="gs-dash-hero gs-glass" id="gsDashHero" data-tier="bronze" aria-labelledby="gsAccountName">
                 <div class="gs-dash-who">
                   <div class="account-avatar js-logout-avatar" aria-hidden="true">GS</div>
                   <div class="account-meta">
                     <span class="gs-eyebrow" id="gsGreeting">Welcome back</span>
                     <h2 class="account-name-title AccountName" id="gsAccountName">Member</h2>
                     <p class="account-email-sub AccountEmail"></p>
-                    <div class="account-customer-id">
-                      <span>Customer ID</span>
-                      <strong class="AccountNumber" id="account-customer-id">Pending</strong>
-                      <button type="button" class="gs-copy-btn" id="gsCopyCustomerId" onclick="copyCustomerId()" aria-label="Copy customer ID" title="Copy customer ID">
-                        <i class="zmdi zmdi-copy"></i>
+                    <div class="gs-who-actions">
+                      <div class="account-customer-id">
+                        <span>Customer ID</span>
+                        <strong class="AccountNumber" id="account-customer-id">Pending</strong>
+                        <button type="button" class="gs-copy-btn" id="gsCopyCustomerId" onclick="copyCustomerId()" aria-label="Copy customer ID" title="Copy customer ID">
+                          <i class="zmdi zmdi-copy"></i>
+                        </button>
+                      </div>
+                      <button type="button" class="CLogout gs-btn-ghost" aria-label="Sign out">
+                        <i class="zmdi zmdi-power"></i><span>Sign out</span>
                       </button>
                     </div>
                   </div>
                 </div>
 
-                <div class="gs-tier-card" aria-label="Membership tier">
-                  <div class="gs-tier-top">
-                    <span>GaneshStore Membership</span>
-                    <i class="zmdi zmdi-star"></i>
+                <div class="gs-tier-wrap">
+                  <div class="gs-tier-card" id="gsTierCard" data-tier="bronze" role="group" aria-label="Membership card">
+                    <div class="gs-tier-face">
+                      <span class="gs-tier-texture" aria-hidden="true"></span>
+                      <span class="gs-tier-holo" aria-hidden="true"></span>
+                      <span class="gs-tier-glare" aria-hidden="true"></span>
+                      <svg class="gs-tier-mono" viewBox="0 0 64 48" aria-hidden="true"><path d="M6 40L2 12l15 11L32 4l15 19 15-11-4 28z"/><path d="M8 44h48"/></svg>
+                      <div class="gs-tier-top">
+                        <span class="gs-tier-brand">
+                          <svg viewBox="0 0 64 48" aria-hidden="true"><path d="M6 40L2 12l15 11L32 4l15 19 15-11-4 28z"/></svg>
+                          GaneshStore
+                        </span>
+                        <span class="gs-tier-label">Membership</span>
+                      </div>
+                      <div class="gs-tier-mid" aria-hidden="true">
+                        <span class="gs-tier-chip"></span>
+                        <svg class="gs-tier-nfc" viewBox="0 0 24 24"><path d="M8.5 7.5a6.5 6.5 0 0 1 0 9"/><path d="M12 5a10 10 0 0 1 0 14"/><path d="M15.5 2.5a13.5 13.5 0 0 1 0 19"/></svg>
+                      </div>
+                      <span class="account-tier-badge js-account-tier">Bronze</span>
+                      <div class="gs-tier-bottom">
+                        <span class="gs-tier-field">
+                          <span class="gs-tier-cap">Member</span>
+                          <span class="gs-tier-holder" id="gsTierHolder">Member</span>
+                        </span>
+                        <span class="gs-tier-field gs-tier-field--end">
+                          <span class="gs-tier-cap">Points</span>
+                          <strong class="gs-tier-points" id="gsTierPoints">0</strong>
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                  <span class="account-tier-badge js-account-tier">Bronze</span>
-                  <span class="gs-tier-points"><strong id="gsTierPoints">0</strong> reward points</span>
-                  <div class="gs-tier-bar" role="progressbar" aria-label="Progress to next tier" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="gsTierBar">
-                    <span id="gsTierFill"></span>
+                  <div class="gs-tier-progress">
+                    <div class="gs-tier-bar" role="progressbar" aria-label="Progress to next tier" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="gsTierBar">
+                      <span id="gsTierFill"></span>
+                    </div>
+                    <p class="gs-tier-next"><span id="gsTierNext">Earn points with every order.</span><span class="gs-tier-pct" id="gsTierPct"></span></p>
                   </div>
-                  <p class="gs-tier-next" id="gsTierNext">Earn points with every order.</p>
                 </div>
               </section>
 
@@ -935,6 +962,56 @@
         }
       }
 
+      // Animate the points total on the membership card from 0 to its value
+      function gsCountUp(el, target) {
+        if (!el) return;
+        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reduce || !window.requestAnimationFrame || target <= 0) { el.textContent = target.toLocaleString('en-US'); return; }
+        var start = null;
+        var duration = 1400;
+        function step(ts) {
+          if (start === null) start = ts;
+          var t = Math.min(1, (ts - start) / duration);
+          var eased = 1 - Math.pow(1 - t, 4);
+          el.textContent = Math.round(target * eased).toLocaleString('en-US');
+          if (t < 1) requestAnimationFrame(step);
+        }
+        el.textContent = '0';
+        setTimeout(function() { requestAnimationFrame(step); }, 350);
+      }
+
+      // Pointer-driven 3D tilt and light glare on the membership card (mouse/trackpad only)
+      function gsInitTierCard() {
+        var card = document.getElementById('gsTierCard');
+        if (!card || card.getAttribute('data-tilt-ready')) return;
+        card.setAttribute('data-tilt-ready', '1');
+        var fine = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!fine || reduce) return;
+        var frame = null;
+        card.addEventListener('pointermove', function(e) {
+          var r = card.getBoundingClientRect();
+          var x = (e.clientX - r.left) / r.width;
+          var y = (e.clientY - r.top) / r.height;
+          if (frame) cancelAnimationFrame(frame);
+          frame = requestAnimationFrame(function() {
+            card.style.setProperty('--rx', ((0.5 - y) * 14).toFixed(2) + 'deg');
+            card.style.setProperty('--ry', ((x - 0.5) * 18).toFixed(2) + 'deg');
+            card.style.setProperty('--mx', (x * 100).toFixed(1) + '%');
+            card.style.setProperty('--my', (y * 100).toFixed(1) + '%');
+            card.classList.add('is-tilting');
+          });
+        });
+        card.addEventListener('pointerleave', function() {
+          if (frame) cancelAnimationFrame(frame);
+          card.classList.remove('is-tilting');
+          card.style.setProperty('--rx', '0deg');
+          card.style.setProperty('--ry', '0deg');
+          card.style.setProperty('--mx', '50%');
+          card.style.setProperty('--my', '0%');
+        });
+      }
+
       function gsTierFor(points) {
         var tier = GS_TIERS[0];
         GS_TIERS.forEach(function(t) { if (points >= t.min) tier = t; });
@@ -1052,8 +1129,14 @@
         var tier = gsTierFor(points);
         var progress = tier.next ? Math.min(100, Math.round((points - tier.min) / (tier.next - tier.min) * 100)) : 100;
         var nextTier = tier.next ? GS_TIERS[GS_TIERS.indexOf(tier) + 1].name : '';
-        $('.js-account-tier').text(tier.name + ' member');
-        $('#gsTierPoints').text(points.toLocaleString('en-US'));
+        var tierKey = tier.name.toLowerCase();
+        $('.js-account-tier').text(tier.name);
+        $('#gsTierCard').attr({ 'data-tier': tierKey, 'aria-label': tier.name + ' membership card for ' + name });
+        $('#gsDashHero').attr('data-tier', tierKey);
+        $('#gsTierHolder').text(name);
+        $('#gsTierPct').text(tier.next ? progress + '%' : '');
+        gsCountUp(document.getElementById('gsTierPoints'), points);
+        gsInitTierCard();
         $('#gsStatPoints').text(points.toLocaleString('en-US'));
         $('#gsTierNext').text(tier.next ? (tier.next - points).toLocaleString('en-US') + ' points to ' + nextTier : 'Top tier unlocked. Enjoy every perk.');
         $('#gsTierBar').attr('aria-valuenow', progress);

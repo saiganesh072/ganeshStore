@@ -421,8 +421,14 @@
                 users = [
                     { id: 'u_sai_01', name: 'Sai Ganesh', email: 'sai@ganeshstore.com', phone: '9876543210', password: 'password123', loyaltyTier: 'Platinum', loyaltyPoints: 2450, two_factor_enabled: false },
                     { id: 'u_olivia_02', name: 'Olivia Vance', email: 'olivia@vance.net', phone: '9123456780', password: 'password123', loyaltyTier: 'Gold', loyaltyPoints: 1200, two_factor_enabled: false },
-                    { id: 'u_demo_03', name: 'Demo Customer', email: 'demo@ganeshstore.com', phone: '9998887770', password: 'password123', loyaltyTier: 'Silver', loyaltyPoints: 450, two_factor_enabled: false }
+                    { id: 'u_demo_03', name: 'Demo Customer', email: 'demo@ganeshstore.com', phone: '9998887770', password: 'password123', loyaltyTier: 'Silver', loyaltyPoints: 750, two_factor_enabled: false }
                 ];
+                Storage.set('ganeshStore_registered_users', users);
+            }
+            // Older seeds gave the Silver demo account 450 points, which is Bronze range
+            var demoAccount = users.filter(function (u) { return u.id === 'u_demo_03'; })[0];
+            if (demoAccount && demoAccount.loyaltyPoints === 450) {
+                demoAccount.loyaltyPoints = 750;
                 Storage.set('ganeshStore_registered_users', users);
             }
             CustomerAccounts.ensureUsers();
