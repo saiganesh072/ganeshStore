@@ -90,6 +90,19 @@
     <div class="announcement-bar">
       Free shipping for standard orders over $100
     </div>
+    <script>
+      // Show the shipping announcement once per browser session; remove it before main.js measures the header
+      (function () {
+        var bar = document.currentScript && document.currentScript.previousElementSibling;
+        try {
+          if (sessionStorage.getItem('gsAnnouncementSeen')) {
+            if (bar && bar.className === 'announcement-bar') bar.parentNode.removeChild(bar);
+          } else {
+            sessionStorage.setItem('gsAnnouncementSeen', '1');
+          }
+        } catch (e) {}
+      })();
+    </script>
 
     <!-- Header desktop -->
     <div class="container-menu-desktop">
