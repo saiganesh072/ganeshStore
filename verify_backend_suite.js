@@ -324,7 +324,7 @@ test('Coupons Subsystem: Promo Code Verification & Thresholds', () => {
 
 test('Products Catalog API: ID & Name Lookup', () => {
     const catalog = BS.products.getCatalog();
-    assert.strictEqual(catalog.length, 53);
+    assert.strictEqual(catalog.length, 49);
 
     const p1 = BS.products.getProductById('GS001');
     assert.strictEqual(p1.name, 'Essential Cotton Crew Tee');
@@ -333,9 +333,9 @@ test('Products Catalog API: ID & Name Lookup', () => {
     assert.strictEqual(p2.id, 'GS004');
     assert.strictEqual(p2.priceNum, 75.00);
 
-    const p3 = BS.products.getProductById('GS017');
-    assert.strictEqual(p3.tag, '.bag');
-    assert.strictEqual(p3.url, 'p-Roll-Top-Canvas-Backpack.html');
+    const p3 = BS.products.getProductById('GS021');
+    assert.strictEqual(p3.tag, '.men');
+    assert.strictEqual(p3.url, 'p-Sherpa-Lined-Denim-Jacket.html');
 });
 
 

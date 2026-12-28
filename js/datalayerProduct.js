@@ -44,10 +44,6 @@ var productKeyMap = {
   "Rose Embroidered Crop Top": ["black","top","rose","embroidered","cropped","women"],
   "Mini Silver Mesh Watch": ["black","silver","watch","analog","mesh strap","minimalist design"],
   "Drapey Scoop-Neck Tee": ["grey","black","t-shirt","casual wear","short sleeves","women"],
-  "Roll-Top Canvas Backpack": ["grey","backpack","canvas","roll-top","laptop","bags","unisex"],
-  "Olive City Backpack": ["olive","green","backpack","neoprene","gold","bags","women"],
-  "Leather Platform Ankle Boots": ["black","boots","leather","platform","ankle boots","shoes","women"],
-  "Windowpane Wool Blazer": ["charcoal","grey","blazer","windowpane","checkered","wool","tailoring","men"],
   "Sherpa-Lined Denim Jacket": ["blue","denim","jacket","sherpa","outerwear","men"],
 };
 var productKeys = productKeyMap[productName] || [];
