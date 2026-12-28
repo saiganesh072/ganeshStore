@@ -324,7 +324,7 @@ test('Coupons Subsystem: Promo Code Verification & Thresholds', () => {
 
 test('Products Catalog API: ID & Name Lookup', () => {
     const catalog = BS.products.getCatalog();
-    assert.strictEqual(catalog.length, 43);
+    assert.strictEqual(catalog.length, 53);
 
     const p1 = BS.products.getProductById('GS001');
     assert.strictEqual(p1.name, 'Essential Cotton Crew Tee');
