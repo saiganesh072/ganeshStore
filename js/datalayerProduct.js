@@ -44,7 +44,6 @@ var productKeyMap = {
   "Rose Embroidered Crop Top": ["black","top","rose","embroidered","cropped","women"],
   "Mini Silver Mesh Watch": ["black","silver","watch","analog","mesh strap","minimalist design"],
   "Drapey Scoop-Neck Tee": ["grey","black","t-shirt","casual wear","short sleeves","women"],
-  "Sherpa-Lined Denim Jacket": ["blue","denim","jacket","sherpa","outerwear","men"],
 };
 var productKeys = productKeyMap[productName] || [];
 
